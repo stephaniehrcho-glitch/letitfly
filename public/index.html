@@ -294,6 +294,9 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .datebk .w{font-size:11px;color:var(--muted)}.datebk .t{font-size:11px;font-weight:600;margin-top:3px}
 .evmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .evtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.evtitle strong{font-size:16px}
+.seasonpick{display:flex;align-items:center;gap:6px;margin:0}.seasonpick select{width:auto;min-width:140px}
+.chip.stat.up{background:transparent;border-style:dashed}
+.evmenu button.danger{color:var(--bad)}
 .chip.stat.live{background:var(--accent);color:#fff;border-color:var(--accent)}.chip.stat.done{background:transparent}
 .evact{margin:6px 0 0;flex-wrap:wrap;gap:8px}
 .evmenu{display:flex;flex-direction:column;align-items:stretch;gap:6px;max-width:300px;padding:8px;border:1px solid var(--line);border-radius:10px;margin-top:4px}
@@ -334,7 +337,7 @@ Object.defineProperty(S,"event",{configurable:true,get(){const a=pastArc();retur
   set(v){const a=pastArc();if(a)S.archive[S.past]=Object.assign({},a,{event:v});else S._event=v;}});
 Object.defineProperty(S,"admin",{configurable:true,get(){const a=pastArc();return a?pastAdmin(a):S._admin;},
   set(v){const a=pastArc();if(a)S.archive[S.past]=Object.assign({},a,{admin:{rr:v.rr||{},mpWinner:v.mpWinner||{},mpVal:v.mpVal||{},undo:(v.undo||[]).slice(-50)}});else S._admin=v;}});
-const leavePast=()=>{S.past=null;S.pastEdit=false;S.pastConfirm=null;};
+const leavePast=()=>{S.past=null;S.pastEdit=false;S.pastSetup=false;S.pastConfirm=null;};
 function goView(v){leavePast();S.print=false;S.view=v;S.confirm=null;S.modal=null;S.sub=null;S.warn=null;S.mpEdit=null;try{if(location.hash!=="#"+v)history.replaceState?history.replaceState(null,"","#"+v):location.hash=v;}catch(e){}schedule();scrollTo(0,0);}
 
 /* ---------- helpers ---------- */
@@ -680,8 +683,8 @@ function vTrackerLive(){const out=[];
   if(S.stale)out.push(el("div",{class:"note warn"},"Can't reach the live event data yet. What you see may be out of date."));
   const ev=EV();
   if(!ev){if(!S.past&&pastEvents().length)out.push(el("div",{class:"subnav"},el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();}},"Past events")));
-    out.push(el("div",{class:"panel sec"},el("h2",{text:"No event set up yet"}),
-    el("p",{class:"muted"},S.me.isOwner?"Open the Director tab to name the event, set the format and add hitters. Standings and brackets will show here live.":"The director hasn't set up this event yet. Standings and brackets will show here live once they do.")));return out;}
+    out.push(el("div",{class:"panel sec"},el("h2",{text:"No live event right now"}),
+    el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
   // brackets first in match play
   if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),el("span",{class:"muted small",text:`1 set × ${ev.mpBalls} balls per match · longer drive advances`})),S.brackets.map(divisionSection));
     const t=S.ttab||"mp";
@@ -900,18 +903,25 @@ function matchSetsBox(h){const ev=EV(),hid=h.id,rd=rrDone(h.id),V=S.vault[S.me.i
 
 /* ---------- DIRECTOR ---------- */
 function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},"Only the event owner can use the director tools.")];
-  if(S.past&&S.pastEdit&&pastArc())return pastEditor(S.past,pastArc());
+  const setup=!!(S.past&&S.pastEdit&&S.pastSetup&&pastArc());
+  if(S.past&&S.pastEdit&&pastArc()&&!setup)return pastEditor(S.past,pastArc());
   const out=[];
   if(S.noDb){out.push(el("div",{class:"note warn"},"Preview only. Director tools save to the live event on the published page. The field-size tester below works here."));out.push(testerSection());return out;}
   if(!S.loaded){out.push(el("div",{class:"panel"},"Loading event data…"));return out;}
-  if(!EV()){out.push(el("section",{class:"panel sec"},el("h2",{text:"Create the event"}),el("p",{class:"muted",style:"margin:0"},"Starts with your usual format: 3 sets × 6 balls, then Champions (10), Competitors (8) and Contender (everyone left), each with play-ins. You can change all of it."),
+  if(!EV()&&!S._event&&!Object.keys(S.archive||{}).length){out.push(el("section",{class:"panel sec"},el("h2",{text:"Create the event"}),el("p",{class:"muted",style:"margin:0"},"Starts with your usual format: 3 sets × 6 balls, then Champions (10), Competitors (8) and Contender (everyone left), each with play-ins. You can change all of it."),
     el("div",{class:"row"},el("button",{class:"primary",onclick:()=>saveEvent(()=>{},"Created the event")},"Create event"))));out.push(importCard());out.push(testerSection());return out;}
-  const ev=EV(),live=(ev.phase==="match"||ev.phase==="final")&&!!ev.seeding;
-  const subs=[["settings","Details"],["hitters","Hitters"],["flow","Event Flow"],["seeds","Seeds"]],tops=[["events","Events"],["event","Live Event"],["log","Log"],["library","Hitter Library"],["facilities","Facility Library"],["backup","Backup & Print"]];
-  const t=[...subs,["events"],["log"],["library"],["facilities"],["backup"]].some(x=>x[0]===S.dtab)?S.dtab:ev.phase==="rr"||ev.phase==="match"?"flow":"events",inEv=subs.some(x=>x[0]===t);
+  const ev=EV(),live=!!ev&&(ev.phase==="match"||ev.phase==="final")&&!!ev.seeding;
+  const subs=setup?[["settings","Details"],["hitters","Hitters"]]:[["settings","Details"],["hitters","Hitters"],["flow","Event Flow"],["seeds","Seeds"]],
+    tops=[["events","Events"],["event",setup?"Set up event":"Live Event"],["log","Log"],["library","Hitter Library"],["facilities","Facility Library"],["backup","Backup & Print"]];
+  const t=[...subs,["events"],["log"],["library"],["facilities"],["backup"]].some(x=>x[0]===S.dtab)?S.dtab:ev&&(ev.phase==="rr"||ev.phase==="match")?"flow":"events",inEv=subs.some(x=>x[0]===t);
   if(inEv)S.lastSub=t;
-  const go=k=>{S.dtab=k==="event"?(S.lastSub||(ev.phase==="setup"?"settings":"flow")):k;S.confirm=null;schedule();};
+  const go=k=>{if(setup&&k!=="event")leavePast();S.dtab=k==="event"?(subs.some(x=>x[0]===S.lastSub)?S.lastSub:(ev&&ev.phase!=="setup"?"flow":"settings")):k;S.confirm=null;schedule();};
   out.push(el("div",{class:"subnav",role:"tablist","aria-label":"Director sections"},tops.map(([k,l])=>el("button",{role:"tab","aria-selected":(k==="event"?inEv:t===k)?"true":"false",onclick:()=>go(k)},l))));
+  if(setup)out.push(el("div",{class:"note pastbar editing"},el("span",{class:"grow"},el("strong",{text:"Setting up: "}),`${ev.name} · ${dateText(ev.date)}. Not live: hitters can't see it yet. Changes save to this event.`),
+    el("button",{class:"primary",onclick:()=>{const id=S.past,a=pastArc();S.dtab="events";leavePast();evAsk(id,`Go live with “${a.event.name}”? Everyone will see it on the Tracker and can enter scores for it.${S._event?` “${S._event.name}” moves to ${S._event.phase==="final"?"Past":"Upcoming"} events.`:""} Everyone except you is signed out and signs in again for this event.`,"Go live",()=>goLive(id,a));window.scrollTo(0,0);}},"Go live…"),
+    el("button",{onclick:()=>{leavePast();S.dtab="events";schedule();window.scrollTo(0,0);}},"Done")));
+  if(inEv&&!ev){out.push(el("section",{class:"panel sec"},el("h2",{text:"No live event"}),el("p",{class:"muted",style:"margin:0"},"Go to Events and tap Go live on an upcoming event, or Set up to prepare one ahead of time."),
+    el("div",{class:"row"},el("button",{class:"primary",onclick:()=>{S.dtab="events";schedule();}},"Open Events"))));return out;}
   if(inEv)out.push(el("div",{class:"subtabs",role:"tablist","aria-label":"Event sections"},subs.map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.dtab=k;S.confirm=null;schedule();}},l))));
   if(t==="flow")out.push(...[phaseSection(),codeCard(),live?matchControl():null,ev.phase==="setup"?el("div",{class:"note",text:"Set the format in Details, add hitters and link logins in Hitters, then start the round robin here."}):correctionsSection()].filter(Boolean));
   if(t==="seeds")out.push(live?seedEditor():seedPreview());
@@ -953,7 +963,7 @@ function phaseSection(){const ev=EV(),ph=["setup","rr","match","final"],ix=ph.in
     el("button",{onclick:ask("Re-seed every division from the current standings?"+keep,()=>saveEvent(e=>{e.prevSeeding=e.seeding;e.seeding=newSeeding();},"Re-seeded all divisions from standings"))},"Re-seed all"),
     el("button",{class:"ghost",onclick:ask("Return to the round robin? Brackets come off the tracker. You can restore them as they were, or lock new ones."+keep,()=>saveEvent(e=>{e.prevSeeding=e.seeding;e.seeding=null;e.phase="rr"},"Returned to the round robin"))},"Back to round robin"));}
   if(ev.phase==="match"&&ev.prevSeeding)btns.append(el("button",{class:"ghost",onclick:ask("Put back the brackets from before the last re-seed?",()=>saveEvent(e=>{const t=e.seeding;e.seeding=e.prevSeeding;e.prevSeeding=t;},"Undid the last re-seed"))},"Undo re-seed"));
-  btns.append(el("button",{class:"ghost",onclick:ask(ev.phase==="final"?"Start a new event? This one is saved to your archive. Format and divisions carry over, the roster starts empty, and your Hitter Library stays as is. Everyone except you is signed out and signs in again for the new event.":"Start a new event now? This event isn't marked complete. It's saved to your archive as it stands, and the new event starts with an empty roster. Everyone except you is signed out and signs in again for the new event.",startNewEvent)},"Start new event"));
+  btns.append(el("button",{class:"ghost",onclick:()=>{S.dtab="events";schedule();window.scrollTo(0,0);}},"Next event: go to Events"));
   if(ev.phase==="final")btns.append(el("button",{onclick:()=>saveEvent(e=>e.phase="match","Reopened match play")},"Reopen match play"));
   s.append(btns);return s;}
 function progressTracker(){const ev=EV(),ph=["setup","rr","match","final"],ix=Math.max(0,ph.indexOf(ev.phase));
@@ -1481,9 +1491,16 @@ function restoreCard(){const R=S.restore=S.restore||{file:null,data:null,keepLib
 /* ---------- past events ---------- */
 // Archived events, newest first. Empty ones (no hitters) only show to the director,
 // and a copy of the event that's live right now isn't listed twice.
-function pastEvents(){const cur=S._event,sig=e=>[(e?.eid||""),e?.name||"",e?.date||""].join("|");
-  return Object.entries(S.archive||{}).filter(([id,a])=>a&&a.event&&(S.me.isOwner||(a.event.hitters||[]).length)&&!(cur&&sig(a.event)===sig(cur)))
-    .sort((x,y)=>(y[1].event.date||"").localeCompare(x[1].event.date||"")||(y[1].archivedAt||0)-(x[1].archivedAt||0));}
+// Events not live are kept in "archive/<id>". Complete ones (marked complete in
+// Event Flow) are Past events; the rest are Upcoming. The live event is never
+// listed twice: its own stored copy is hidden.
+const liveKey=e=>e?(e.eid||"e0"):null;
+function otherEvents(){const cur=S._event,lk=liveKey(cur),sig=e=>[(e?.eid||""),e?.name||"",e?.date||""].join("|");
+  return Object.entries(S.archive||{}).filter(([id,a])=>a&&a.event&&id!==lk&&!(cur&&sig(a.event)===sig(cur)));}
+function pastEvents(){return otherEvents().filter(([id,a])=>a.event.phase==="final"&&(S.me.isOwner||(a.event.hitters||[]).length))
+  .sort((x,y)=>(y[1].event.date||"").localeCompare(x[1].event.date||"")||(y[1].archivedAt||0)-(x[1].archivedAt||0));}
+function upcomingEvents(){return otherEvents().filter(([id,a])=>a.event.phase!=="final")
+  .sort((x,y)=>(x[1].event.date||"9999").localeCompare(y[1].event.date||"9999")||(x[1].createdAt||0)-(y[1].createdAt||0));}
 // Shows an archived event with the normal Tracker logic. Read-only unless the
 // director has turned on Edit for it.
 function withPast(id,fn,edit){const keep={past:S.past,me:S.me,brackets:S.brackets,keyIndex:S.keyIndex,aheadUse:S.aheadUse};
@@ -1491,8 +1508,9 @@ function withPast(id,fn,edit){const keep={past:S.past,me:S.me,brackets:S.bracket
   try{computeAll();return fn();}finally{S.past=keep.past;S.me=keep.me;if(keep.past!==id||!edit){S.brackets=keep.brackets;S.keyIndex=keep.keyIndex;S.aheadUse=keep.aheadUse;}}}
 function pastWinners(id){try{return withPast(id,()=>(S.brackets||[]).filter(b=>b.champ&&b.champ!=="BYE").map(b=>[b.div.name,nameOf(b.champ)]));}catch(e){return[];}}
 const dateText=d=>d?new Date(d+"T12:00").toLocaleDateString([], {weekday:"short",month:"short",day:"numeric",year:"numeric"}):"";
-function pastList(){const list=pastEvents();
+function pastList(){const every=pastEvents(),sel=curSeason("htg_season_t",seasonsOf(every.map(x=>x[1].event))),list=every.filter(([id,a])=>inSeason(a.event,sel));
   return[el("div",{class:"sechead"},el("h2",{text:"Past events"}),el("button",{class:"ghost",onclick:()=>{S.pastOpen=false;schedule();}},"← Current event")),
+    seasonFilter("htg_season_t",every.map(x=>x[1].event),true),
     el("div",{class:"list"},list.length?list.map(([id,a])=>{const ev=a.event,w=pastWinners(id),n=(ev.hitters||[]).filter(h=>h.status!=="withdrawn").length;
       return el("button",{class:"li pastrow",onclick:()=>{S.past=id;S.pastOpen=false;S.ttab=ev.seeding?"mp":"rr";schedule();window.scrollTo(0,0);}},
         el("span",{class:"grow"},el("strong",{text:ev.name||"Event"}),el("span",{class:"muted small",text:` · ${dateText(ev.date)} · ${n} hitter${n===1?"":"s"}`}),
@@ -1506,65 +1524,108 @@ function pastView(id,a){const ev=a.event;
   return[bar,...withPast(id,()=>[].concat(vTrackerLive()).filter(Boolean),false)];}
 
 /* ---------- Director → Events ---------- */
-function eventStatus(ev,isLive){if(isLive)return["Live","live"];if(ev.phase==="final"||(ev.seeding&&ev.phase==="match"))return["Complete","done"];return[phaseName(ev.phase),""];}
+// Seasons: each event carries a season name. The list is every season used by
+// an event plus any the director has created in the library.
+const NOSEASON="__none",ALLSEASONS="__all";
+function allSeasons(){const set=new Set((S.lib?.seasons||[]).filter(Boolean));if(S._event?.season)set.add(S._event.season);
+  for(const a of Object.values(S.archive||{}))if(a?.event?.season)set.add(a.event.season);
+  return[...set].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));}
+// Which season the lists show: the one picked, else the live event's, else the newest.
+function curSeason(key,only){key=key||"htg_season";let v=null;try{v=localStorage.getItem(key);}catch(e){v=S["mem_"+key]||null;}
+  const list=only||allSeasons();if(only&&!list.includes(S._event?.season))return list.includes(v)||v===ALLSEASONS||v===NOSEASON?v:(list[0]||ALLSEASONS);if(v===ALLSEASONS||v===NOSEASON||(v&&list.includes(v)))return v;
+  return S._event?.season||list[0]||ALLSEASONS;}
+function setSeason(v,key){key=key||"htg_season";try{localStorage.setItem(key,v);}catch(e){S["mem_"+key]=v;}schedule();}
+const seasonsOf=list=>[...new Set(list.map(e=>e.season).filter(Boolean))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+const inSeason=(ev,sel)=>sel===ALLSEASONS||(sel===NOSEASON?!ev.season:ev.season===sel);
+// only=true lists just the seasons that the given events use (for the Tracker).
+function seasonFilter(key,list,only){const all=only?seasonsOf(list):allSeasons(),sel=curSeason(key,only?all:null),none=list.some(ev=>!ev.season);
+  if(!all.length)return null;
+  return el("label",{class:"seasonpick"},el("span",{class:"muted small",text:"Season"}),
+    el("select",{id:"sf_"+(key||"main"),onchange:e=>setSeason(e.target.value,key)},
+      ...all.map(n=>el("option",{value:n,selected:sel===n},n)),
+      none?el("option",{value:NOSEASON,selected:sel===NOSEASON},"No season"):null,
+      el("option",{value:ALLSEASONS,selected:sel===ALLSEASONS},"All seasons")));}
 function dateBlock(ev){const d=ev.date?new Date(ev.date+"T12:00"):null;
   return el("div",{class:"datebk"},el("span",{class:"m",text:d?d.toLocaleDateString([], {month:"short"}):"—"}),el("span",{class:"d",text:d?String(d.getDate()):""}),
     el("span",{class:"w",text:d?d.toLocaleDateString([], {weekday:"short"}):"No date"}),ev.time?el("span",{class:"t",text:evTime(ev)}):null);}
-function eventsSection(){const live=S._event,list=pastEvents();
-  const row=(ev,isLive,id,a)=>{const key=id||"live",n=(ev.hitters||[]).filter(h=>h.status!=="withdrawn").length,[st,stc]=eventStatus(ev,isLive),menu=S.menuFor===key,ask=id&&S.pastConfirm===id;
+function eventStatus(ev,isLive){if(isLive)return["Live","live"];if(ev.phase==="final")return["Complete","done"];if(ev.phase==="setup")return["Upcoming","up"];return[phaseName(ev.phase),""];}
+// One confirm at a time on the Events tab.
+function evAsk(key,text,yes,go){S.evAsk={key,text,yes,go};S.menuFor=null;schedule();}
+function evAskBox(key){const q=S.evAsk;if(!q||q.key!==key)return null;
+  return el("div",{class:"note warn"},q.text,el("div",{class:"row",style:"margin-top:8px"},
+    el("button",{class:"primary",disabled:S.evBusy,onclick:async()=>{S.evBusy=true;schedule();try{await q.go();}catch(e){toast(e.network?"You're offline. This needs a connection.":"Couldn't do that: "+(e.message||"error"));}S.evBusy=false;S.evAsk=null;schedule();}},S.evBusy?"Working…":q.yes),
+    el("button",{class:"ghost",onclick:()=>{S.evAsk=null;schedule();}},"Cancel")));}
+function eventsSection(){const live=S._event,sel=curSeason(),every=upcomingEvents().concat(pastEvents()).map(x=>x[1].event).concat(live?[live]:[]);
+  const up=upcomingEvents().filter(([id,a])=>inSeason(a.event,sel)),past=pastEvents().filter(([id,a])=>inSeason(a.event,sel));
+  const sname=sel===ALLSEASONS?"":sel===NOSEASON?" · no season":" · "+sel;
+  const goLiveText=ev=>`Go live with “${ev.name}”? Everyone will see it on the Tracker and can enter scores for it.${live?` “${live.name}” moves to ${live.phase==="final"?"Past":"Upcoming"} events.`:""} Everyone except you is signed out and signs in again for this event.`;
+  const row=(ev,kind,id,a)=>{const key=id||"live",isLive=kind==="live",n=(ev.hitters||[]).filter(h=>h.status!=="withdrawn").length,[st,stc]=eventStatus(ev,isLive),menu=S.menuFor===key;
+    const hasData=!!(ev.hitters||[]).length;
+    const main=isLive?[el("button",{class:"primary",onclick:()=>{S.dtab=ev.phase==="setup"?"settings":"flow";schedule();window.scrollTo(0,0);}},"Manage"),el("button",{onclick:()=>goView("tracker")},"Scores")]
+      :kind==="up"?[el("button",{class:"primary",onclick:()=>evAsk(key,goLiveText(ev),"Go live",()=>goLive(id,a))},"Go live"),el("button",{onclick:()=>openSetup(id)},"Set up")]
+      :[el("button",{class:"primary",onclick:()=>{S.past=id;S.pastEdit=true;S.pastSetup=false;S.ttab=ev.seeding?"mp":"rr";schedule();window.scrollTo(0,0);}},"Edit scores")];
+    const more=[
+      isLive&&ev.phase!=="final"?["Mark complete",()=>evAsk(key,`Mark “${ev.name}” complete? Scoring closes and the brackets stay visible. It stays live until you go live with another event or take it offline, then it moves to Past events.`,"Mark complete",()=>saveEvent(e=>e.phase="final","Marked the event complete"))]:null,
+      isLive?["Take offline",()=>evAsk(key,`Take “${ev.name}” offline? Nobody will see a live event until you go live with one. It moves to ${ev.phase==="final"?"Past":"Upcoming"} events, with everything kept.`,"Take offline",takeOffline)]:null,
+      !isLive&&kind==="up"&&ev.seeding?["Mark complete",()=>evAsk(key,`Mark “${ev.name}” complete? It moves to Past events.`,"Mark complete",()=>patchStored(id,{phase:"final"},"marked complete"))]:null,
+      kind==="past"?["Go live again",()=>evAsk(key,goLiveText(ev),"Go live",()=>goLive(id,a))]:null,
+      hasData?["Download round robin CSV",()=>eventResults(id,"rr")]:null,
+      ev.seeding?["Download match play CSV",()=>eventResults(id,"mp")]:null,
+      hasData||isLive?["Print paper sheets",()=>{if(id){S.past=id;S.pastPrint=true;}S.print=true;schedule();window.scrollTo(0,0);}]:null,
+      !isLive?["Delete event",()=>evAsk(key,`Delete “${ev.name}”${hasData?` and its ${n} hitter roster${ev.seeding?", scores and brackets":""}`:""}? This can't be undone. Download a backup first if you might need it.`,"Delete",()=>deleteEvent(id,ev))]:null].filter(Boolean);
     return el("div",{class:"evrow"},dateBlock(ev),
       el("div",{class:"evmain"},
         el("div",{class:"evtitle"},el("span",{class:"chip stat "+stc,text:st}),el("strong",{text:ev.name||"Event"})),
-        el("div",{class:"muted small",text:[evTime(ev,{local:true})!==evTime(ev)?evTime(ev,{local:true}):null,ev.venue,`${n} hitter${n===1?"":"s"}`,isLive?phaseName(ev.phase):null,!isLive&&a.editedAt?"edited "+tstr(a.editedAt):null].filter(Boolean).join(" · ")}),
-        el("div",{class:"row evact"},
-          isLive?el("button",{class:"primary",onclick:()=>{S.dtab=ev.phase==="setup"?"settings":"flow";schedule();window.scrollTo(0,0);}},"Manage"):null,
-          el("button",{class:isLive?"":"primary",onclick:()=>{if(isLive)goView("tracker");else{S.past=id;S.pastEdit=true;S.ttab=ev.seeding?"mp":"rr";schedule();window.scrollTo(0,0);}}},isLive?"Scores":"Edit scores"),
-          el("button",{onclick:()=>{S.evModal={kind:"details",id};schedule();}},"Details"),
+        el("div",{class:"muted small",text:[evTime(ev,{local:true})!==evTime(ev)?evTime(ev,{local:true}):null,ev.venue,isLive||sel===ALLSEASONS?ev.season||null:null,`${n} hitter${n===1?"":"s"}`,isLive?phaseName(ev.phase):null,!isLive&&a.editedAt?"edited "+tstr(a.editedAt):null].filter(Boolean).join(" · ")}),
+        el("div",{class:"row evact"},...main,el("button",{onclick:()=>{S.evModal={kind:"details",id};schedule();}},"Details"),
           el("button",{class:"ghost","aria-label":"More options","aria-expanded":menu?"true":"false",onclick:()=>{S.menuFor=menu?null:key;schedule();}},"⋯")),
-        menu?el("div",{class:"evmenu"},
-          el("button",{onclick:()=>{S.menuFor=null;eventResults(id,"rr");}},"Download round robin CSV"),
-          ev.seeding?el("button",{onclick:()=>{S.menuFor=null;eventResults(id,"mp");}},"Download match play CSV"):null,
-          el("button",{onclick:()=>{S.menuFor=null;if(id){S.past=id;S.pastPrint=true;}S.print=true;schedule();window.scrollTo(0,0);}},"Print paper sheets"),
-          !isLive?el("button",{onclick:()=>{S.menuFor=null;S.pastConfirm=id;schedule();}},"Make this the current event"):null):null,
-        ask?el("div",{class:"note warn"},`Make “${ev.name}” the current event? Everyone will see it live instead of “${live?.name||"the current event"}”, which moves to Past events. Nothing is deleted.`,
-          el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"primary",disabled:S.pastBusy,onclick:()=>makeCurrent(id,a)},S.pastBusy?"Switching…":"Yes, make it current"),el("button",{class:"ghost",onclick:()=>{S.pastConfirm=null;schedule();}},"Cancel"))):null));};
+        menu?el("div",{class:"evmenu"},...more.map(([l,f])=>el("button",{class:l==="Delete event"?"danger":"",onclick:()=>{S.menuFor=null;f();}},l))):null,
+        evAskBox(key)));};
+  const open=pastOpenPref();
   return[el("div",{class:"row",style:"justify-content:space-between;align-items:center;margin:0 0 12px"},el("h2",{style:"margin:0",text:"Events"}),
-      el("button",{class:"primary",onclick:()=>{S.evModal={kind:"new"};schedule();}},"+ Add New Event")),
+      el("div",{class:"row",style:"align-items:center;gap:10px"},seasonFilter(null,every),el("button",{class:"primary",onclick:()=>{S.evModal={kind:"new"};schedule();}},"+ Add New Event"))),
     el("section",{class:"panel sec evcard livecard"},el("h3",{text:"Live event"}),
-      live?row(live,true,null,null):el("p",{class:"muted",style:"margin:0"},"No live event. Tap Add New Event to set one up.")),
-    (()=>{const open=pastOpenPref();
-      return el("section",{class:"panel sec evcard"},
-        el("button",{class:"collapser","aria-expanded":open?"true":"false",onclick:()=>{pastOpenPref(!open);schedule();}},
-          el("h3",{text:`Past events${list.length?" ("+list.length+")":""}`}),el("span",{class:"muted small",text:open?"Hide ▴":"Show ▾"})),
-        open?(list.length?el("div",{},...list.map(([id,a])=>row(a.event,false,id,a))):el("p",{class:"muted",style:"margin:0"},"Past events appear here after you add a new event.")):null);})(),
+      live?row(live,"live",null,null):el("p",{class:"muted",style:"margin:0"},"No event is live right now. Hitters and spectators see a “no live event” message. When you're ready, tap Go live on an upcoming event.")),
+    el("section",{class:"panel sec evcard"},el("h3",{text:`Upcoming events${sname}${up.length?" ("+up.length+")":""}`}),
+      up.length?el("div",{},...up.map(([id,a])=>row(a.event,"up",id,a))):el("p",{class:"muted",style:"margin:0"},sel!==ALLSEASONS&&upcomingEvents().length?"No upcoming events in this season. Pick another season above, or tap + Add New Event.":"Tap + Add New Event to set up the season ahead of time. Upcoming events stay hidden from hitters until you go live.")),
+    el("section",{class:"panel sec evcard"},
+      el("button",{class:"collapser","aria-expanded":open?"true":"false",onclick:()=>{pastOpenPref(!open);schedule();}},
+        el("h3",{text:`Past events${sname}${past.length?" ("+past.length+")":""}`}),el("span",{class:"muted small",text:open?"Hide ▴":"Show ▾"})),
+      open?(past.length?el("div",{},...past.map(([id,a])=>row(a.event,"past",id,a))):el("p",{class:"muted",style:"margin:0"},"Events you mark complete show here once another event goes live or you take them offline.")):null),
     restoreCard()];}
-// Past events card open/closed, remembered on this device (closed by default).
 function pastOpenPref(v){try{if(v!==undefined)localStorage.setItem("htg_past_open",v?"1":"0");return localStorage.getItem("htg_past_open")==="1";}catch(e){if(v!==undefined)S.pastOpenMem=v;return!!S.pastOpenMem;}}
 // Pop-ups: add a new event, or edit an event's details.
 function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModal=null;S.evDraft=null;schedule();};
   const isNew=M.kind==="new",src=isNew?null:(M.id?S.archive?.[M.id]?.event:S._event);if(!isNew&&!src){S.evModal=null;return null;}
-  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:new Date().toISOString().slice(0,10),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||""}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||""});
+  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:new Date().toISOString().slice(0,10),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||"",season:(c=>c===ALLSEASONS||c===NOSEASON?(S._event?.season||allSeasons()[0]||""):c)(curSeason())}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||"",season:src.season||""});
   const f=(k,label,type)=>el("label",{class:"f"},label,el("input",{id:"em_"+k,type:type||"text",value:D[k]||"",oninput:e=>D[k]=e.target.value,onchange:()=>{if(k==="date"||k==="time")schedule();}}));
-  const save=async()=>{if(S.evBusy)return;const patch={name:D.name.trim(),date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim()};
+  const save=async()=>{if(S.evBusy)return;const season=D.season==="__new"?(D.newSeason||"").trim():(D.season||"");
+    if(D.season==="__new"&&!season)return toast("Type a name for the new season");
+    const patch={name:D.name.trim(),date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim(),season};
     if(patch.time&&!patch.tz)return toast("Choose the time zone for the start time");if(!patch.name)return toast("The event needs a name");
     S.evBusy=true;schedule();
-    try{if(isNew){if(S._event){await startNewEvent();}else{await saveEvent(()=>{},"Created the event");}
-        await saveEvent(e=>Object.assign(e,patch),`New event: ${patch.name}`);S.dtab="settings";toast("New event ready. Add the format and hitters next.");}
-      else{const ch={};for(const k in patch)if((src[k]||"")!==patch[k])ch[k]=patch[k];if(Object.keys(ch).length)await saveDetails(M.id||null,ch);}
+    try{if(season&&!(S.lib?.seasons||[]).includes(season))await saveLib(l=>{l.seasons=(l.seasons||[]).concat(season);});
+      if(isNew){const id=await addUpcoming(patch);setSeason(season||NOSEASON);S.evModal=null;S.evDraft=null;openSetup(id);toast("Added to Upcoming events. Set the format and roster here. It isn't live yet.");}
+      else{const ch={};for(const k in patch)if((src[k]||"")!==patch[k])ch[k]=patch[k];if(Object.keys(ch).length)await saveDetails(M.id||null,ch);if(ch.season!==undefined&&curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);}
       S.evModal=null;S.evDraft=null;}
     catch(e){toast("Couldn't save: "+(e?.message||"error"));}
     S.evBusy=false;schedule();};
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"emh",style:"max-width:460px"},
       el("h2",{id:"emh",text:isNew?"Add new event":"Event details"}),
-      !isNew&&M.id?el("p",{class:"muted small",style:"margin:0"},"Past event. Changes save to this event only and are logged."):null,
+      !isNew&&M.id?el("p",{class:"muted small",style:"margin:0"},(src.phase==="final"?"Past event.":"Not live.")+" Changes save to this event only and are logged."):null,
       el("div",{class:"grid"},f("name","Event name"),f("date","Date","date"),f("time","Start time","time"),
-        el("label",{class:"f"},"Time zone",tzSelect("em_tz",D.tz,e=>{D.tz=e.target.value;schedule();})),f("venue","Location")),
+        el("label",{class:"f"},"Time zone",tzSelect("em_tz",D.tz,e=>{D.tz=e.target.value;schedule();})),f("venue","Location"),
+        el("label",{class:"f"},"Season",el("select",{id:"em_season",onchange:e=>{D.season=e.target.value;schedule();}},
+          ...allSeasons().map(n=>el("option",{value:n,selected:D.season===n},n)),
+          el("option",{value:"",selected:!D.season},"No season"),
+          el("option",{value:"__new",selected:D.season==="__new"},"+ New season…"))),
+        D.season==="__new"?el("label",{class:"f"},"New season name",el("input",{id:"em_season_new",placeholder:`e.g. ${(D.date||"").slice(0,4)||new Date().getFullYear()} Season`,value:D.newSeason||"",oninput:e=>D.newSeason=e.target.value})):null),
       D.time&&D.tz?el("p",{class:"muted small",style:"margin:0"},"Shows as ",el("strong",{text:evTime({date:D.date,time:D.time,tz:D.tz},{local:true,tz:myTZ})}),". Hitters elsewhere also see it in their facility's time zone."):null,
       D.time&&D.tz?facilityTimesNote({date:D.date,time:D.time,tz:D.tz,siteTZ:(M.id?src.siteTZ:S._event?.siteTZ)||{},hitters:isNew?[]:(src.hitters||[])}):null,
-      isNew&&S._event?el("div",{class:"note warn small"},`“${S._event.name}” moves to Past events, and everyone except you is signed out. They sign back in for the new event. The format and divisions carry over; the roster starts empty.`):null,
+      isNew?el("p",{class:"muted small",style:"margin:0"},"It's added to Upcoming events, hidden from hitters until you tap Go live. The format and divisions are copied from your last event."):null,
       el("div",{class:"row",style:"justify-content:flex-end"},el("button",{class:"ghost",onclick:close},"Cancel"),
-        el("button",{class:"primary",disabled:S.evBusy,onclick:save},S.evBusy?"Saving…":isNew?"Create event":"Save"))));}
+        el("button",{class:"primary",disabled:S.evBusy,onclick:save},S.evBusy?"Saving…":isNew?"Add event":"Save"))));}
 // Results spreadsheets for any event (live when id is null).
 function eventResults(id,kind){const go=()=>{const name=fileBase()+(kind==="rr"?"-round-robin.csv":"-match-play.csv");download(name,csv(kind==="rr"?rrRows():mpRows()),"text/csv");};
   if(!id)return go();withPast(id,go,false);}
@@ -1574,17 +1635,31 @@ function pastEditor(id,a){const ev=a.event;
     el("button",{class:"primary",onclick:()=>{leavePast();S.dtab="events";schedule();window.scrollTo(0,0);}},"Done"));
   return[bar,el("div",{class:"row",style:"margin:-4px 0 10px"},el("button",{onclick:()=>{S.evModal={kind:"details",id};schedule();}},"Edit details"),undoBtn(),el("span",{class:"muted small",text:"Use the ✎ on a round robin row, or tap a name in a bracket, to correct a number. Each change is logged."})),
     ...withPast(id,()=>[].concat(vTrackerLive()).filter(Boolean),true)];}
-async function makeCurrent(id,a){if(S.pastBusy)return;S.pastBusy=true;schedule();
-  try{const cur=S._event;
-    if(cur)await write("archive/"+(cur.eid||"e0")+"-"+Date.now().toString(36),{event:clone(cur),admin:{rr:S._admin?.rr||{},mpWinner:S._admin?.mpWinner||{},mpVal:S._admin?.mpVal||{}},archivedAt:Date.now()});
-    const ad=Object.assign(clone(S._admin||{}),{rr:a.admin?.rr||{},mpWinner:a.admin?.mpWinner||{},mpVal:a.admin?.mpVal||{},undo:[]});
-    ad.log=[{at:Date.now(),ev:a.event.eid||"",t:`Made “${a.event.name}” (${a.event.date||"no date"}) the current event from Past events.${cur?` “${cur.name}” was saved to Past events first.`:""}`}].concat(ad.log||[]);
-    await LIF.importDocs({"event/main":a.event,"admin/state":ad},{});
-    leavePast();toast("Done. Everyone now sees this event.");}
-  catch(x){toast(x.network?"You're offline. Switching events needs a connection.":"Couldn't switch: "+x.message);}
-  S.pastBusy=false;schedule();}
-
-
+// Stores the live event (with its director decisions) back in the events list.
+async function stashLive(){const cur=S._event;if(!cur)return null;const k=liveKey(cur);
+  await write("archive/"+k,{event:clone(cur),admin:{rr:S._admin?.rr||{},mpWinner:S._admin?.mpWinner||{},mpVal:S._admin?.mpVal||{},undo:S._admin?.undo||[]},archivedAt:Date.now(),createdAt:S.archive?.[k]?.createdAt||Date.now()});return k;}
+async function goLive(id,a){const cur=S._event,k=await stashLive();
+  const ad=Object.assign(clone(S._admin||{}),{rr:a.admin?.rr||{},mpWinner:a.admin?.mpWinner||{},mpVal:a.admin?.mpVal||{},undo:a.admin?.undo||[]});
+  ad.log=[{at:Date.now(),ev:a.event.eid||"",t:`Went live with “${a.event.name}” (${a.event.date||"no date"}).${cur?` “${cur.name}” moved to ${cur.phase==="final"?"Past":"Upcoming"} events.`:""}`}].concat(ad.log||[]);
+  await LIF.importDocs({"event/main":a.event,"admin/state":ad},{});
+  if(id!==k)await S.db.doc("archive/"+id).delete();
+  try{await LIF.signOutOthers();}catch(e){}
+  leavePast();toast(`“${a.event.name}” is live. Everyone else signs in fresh.`);}
+async function takeOffline(){const cur=S._event;if(!cur)return;await stashLive();
+  const ad=Object.assign(clone(S._admin||{}),{rr:{},mpWinner:{},mpVal:{},undo:[]});
+  ad.log=[{at:Date.now(),ev:"",t:`Took “${cur.name}” offline. No event is live.`}].concat(ad.log||[]);
+  await write("admin/state",ad);await S.db.doc("event/main").delete();S._event=null;toast("No event is live now.");}
+async function patchStored(id,patch,what){const arc=clone(S.archive[id]);Object.assign(arc.event,patch);arc.editedAt=Date.now();S.archive[id]=arc;schedule();
+  await write("archive/"+id,arc);await addLiveLog(`“${arc.event.name}”: ${what}`);}
+async function deleteEvent(id,ev){await S.db.doc("archive/"+id).delete();delete S.archive[id];await addLiveLog(`Deleted event “${ev.name}” (${ev.date||"no date"}).`);toast("Deleted");}
+async function addLiveLog(t){const L=clone(S._admin)||{};L.log=[{at:Date.now(),t,ev:S._event?.eid||""}].concat(L.log||[]).slice(0,300);S._admin=L;await write("admin/state",L);}
+// New events start as Upcoming, with the format of the live (or latest) event.
+async function addUpcoming(patch){const base=S._event||upcomingEvents().concat(pastEvents()).map(x=>x[1].event)[0]||defaultEvent();
+  const nev=Object.assign(defaultEvent(),{rrSets:base.rrSets,balls:base.balls,mpBalls:base.mpBalls,divisions:clone(base.divisions)},patch,{eid:rid("e"),phase:"setup"});
+  const id=nev.eid;S.archive=Object.assign({},S.archive,{[id]:{event:nev,admin:{},createdAt:Date.now()}});
+  await write("archive/"+id,S.archive[id]);await addLiveLog(`Added upcoming event “${nev.name}” (${nev.date||"no date"}).`);return id;}
+// Set up an upcoming event with the usual Live Event tools, without it being live.
+function openSetup(id){S.past=id;S.pastEdit=true;S.pastSetup=true;S.dtab="settings";S.menuFor=null;schedule();window.scrollTo(0,0);}
 
 /* ---------- time zones ---------- */
 // Events run across time zones, so a start time is stored with the event's
@@ -1619,7 +1694,8 @@ function viewerTZ(){const ev=EV(),a=(ev?.assign||{})[S.me.id]||[];
   for(const x of a){const site=x.startsWith("loc:")?x.slice(4):x.startsWith("for:")?null:hitter(x)?.site;const z=site&&ev.siteTZ?.[site];if(z)return z;}
   return myTZ;}
 // Start time at each facility in the roster (or all facilities with a zone).
-function facilityTimes(ev){const ms=startMs(ev);if(ms==null)return[];const z=ev.siteTZ||{};
+function facilityTimes(ev){const ms=startMs(ev);if(ms==null)return[];let z=ev.siteTZ||{};
+  if(!Object.keys(z).length&&S.lib){z={};for(const f of Object.values(S.lib.facilities||{}))if(f&&f.tz&&!f.archived)z[facLabel(f)]=f.tz;}
   const sites=new Set((ev.hitters||[]).filter(h=>h.status!=="withdrawn").map(h=>h.site));const use=Object.keys(z).filter(s=>!sites.size||sites.has(s));
   const groups=new Map();for(const s of use){const k=z[s];if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s.split(" - ").pop());}
   const evDay=ev.date;
@@ -1636,10 +1712,10 @@ function tzSelect(id,value,onchange){const all=(()=>{try{return Intl.supportedVa
 /* ---------- event details for any event ---------- */
 const timeText=t=>{if(!t)return"";const [h,m]=t.split(":").map(Number);if(isNaN(h))return t;return new Date(2000,0,1,h,m||0).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});};
 // Saves name/date/time/location for the live event (id null) or a past event.
-async function saveDetails(id,patch){const label=Object.entries(patch).map(([k,v])=>`${{name:"name",date:"date",time:"start time",tz:"time zone",venue:"location"}[k]||k} → ${(k==="tz"&&v?tzLabel(v):v)||"(blank)"}`).join(", ");
+async function saveDetails(id,patch){const label=Object.entries(patch).map(([k,v])=>`${{name:"name",date:"date",time:"start time",tz:"time zone",venue:"location",season:"season"}[k]||k} → ${(k==="tz"&&v?tzLabel(v):v)||"(blank)"}`).join(", ");
   if(!id)return saveEvent(e=>Object.assign(e,patch),"Event details: "+label);
   const arc=clone(S.archive[id]);Object.assign(arc.event,patch);arc.editedAt=Date.now();S.archive[id]=arc;schedule();
-  try{await write("archive/"+id,arc);const L=clone(S._admin)||{};L.log=[{at:Date.now(),t:`Past event “${arc.event.name}”: details ${label}`,ev:S._event?.eid||""}].concat(L.log||[]).slice(0,300);S._admin=L;await write("admin/state",L);toast("Saved");}
+  try{await write("archive/"+id,arc);const L=clone(S._admin)||{};L.log=[{at:Date.now(),t:`“${arc.event.name}”: details ${label}`,ev:S._event?.eid||""}].concat(L.log||[]).slice(0,300);S._admin=L;await write("admin/state",L);toast("Saved");}
   catch(e){toast("Couldn't save: "+(e?.message||"error"));}}
 function detailsForm(ev,id){const k=id||"live";const f=(key,label,type)=>el("label",{class:"f"},label,el("input",{id:"ed_"+k+"_"+key,type:type||"text",value:ev[key]||"",
     onchange:e=>{const v=e.target.value.trim();if(key==="name"&&!v){e.target.value=ev.name||"";return toast("The event needs a name");}if((ev[key]||"")!==v)saveDetails(id,{[key]:v});}}));
