@@ -294,6 +294,7 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .datebk .w{font-size:11px;color:var(--muted)}.datebk .t{font-size:11px;font-weight:600;margin-top:3px}
 .evmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .evtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.evtitle strong{font-size:16px}
+.warntext{color:#9a5b00}
 .seasonpick{display:flex;align-items:center;gap:6px;margin:0}.seasonpick select{width:auto;min-width:140px}
 .chip.stat.up{background:transparent;border-style:dashed}
 .evmenu button.danger{color:var(--bad)}
@@ -623,13 +624,14 @@ function render(){const app=document.getElementById("app");const a=document.acti
   const v=S.spectate&&!signedIn?"tracker":view();app.replaceChildren(...[].concat(v==="enter"?vEnter():v==="director"?vDirector():vTracker()));
   if(S.sub&&S.sub.startsWith("rrrow:")&&S.me.isOwner&&EV()&&hitter(S.sub.slice(6)))app.append(rrRowModal(S.sub.slice(6)));
   if(S.evModal&&S.me.isOwner&&view()==="director"){const m=evModal();if(m)app.append(m);}
+  if(S.seasonModal&&S.me.isOwner&&view()==="director"){const m=seasonModal();if(m)app.append(m);}
   if(S.warn)app.append(warnModal());
   const nb=netBanner();if(nb)app.prepend(nb);
   if(fid){const n=document.getElementById(fid);if(n&&n!==document.activeElement){n.focus({preventScroll:true});try{if(sel&&sel[0]!=null)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}
   if(S.focusId){const n=document.getElementById(S.focusId);if(n){n.focus();S.focusId=null;}}
   if(S.focusMatch&&view()==="director"){const n=document.getElementById("mc_"+S.focusMatch);if(n&&n.scrollIntoView&&!S.focusDone){S.focusDone=true;requestAnimationFrame(()=>n.scrollIntoView({block:"center",behavior:"smooth"}));
     setTimeout(()=>{S.focusMatch=null;S.focusDone=false;schedule();},4000);}}
-  if(S.me.isOwner&&!S.past){autoLink();syncSiteTZ();if(S.me.id&&EV()&&EV().ownerId!==S.me.id&&!S.settingOwner){S.settingOwner=true;saveEvent(e=>e.ownerId=S.me.id).finally(()=>{S.settingOwner=false;});}}
+  if(S.me.isOwner)setTimeout(syncSeasons,0);if(S.me.isOwner&&!S.past){autoLink();syncSiteTZ();if(S.me.id&&EV()&&EV().ownerId!==S.me.id&&!S.settingOwner){S.settingOwner=true;saveEvent(e=>e.ownerId=S.me.id).finally(()=>{S.settingOwner=false;});}}
   reconcile();refreshProfiles();requestAnimationFrame(drawBracketLines);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawBracketLines);}
 function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signedIn&&!S.spectate;const ev=gated?null:EV();document.getElementById("hdrName").textContent=ev?.name||"Hit The Grid";
   document.getElementById("hdrSub").textContent=ev?[ev.date?new Date(ev.date+"T12:00").toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"",evTime(ev,{local:true}),phaseName(ev.phase)].filter(Boolean).join(" · "):"Long drive · Live scoring";
@@ -1524,18 +1526,30 @@ function pastView(id,a){const ev=a.event;
   return[bar,...withPast(id,()=>[].concat(vTrackerLive()).filter(Boolean),false)];}
 
 /* ---------- Director → Events ---------- */
-// Seasons: each event carries a season name. The list is every season used by
-// an event plus any the director has created in the library.
+// Seasons: the director sets each season's name and dates (Director → Events →
+// Seasons). Every event lands in the season its date falls in, automatically.
+// The season name is copied onto each event so hitters' phones (which can't
+// read the private library) can filter Past events by season too.
 const NOSEASON="__none",ALLSEASONS="__all";
-function allSeasons(){const set=new Set((S.lib?.seasons||[]).filter(Boolean));if(S._event?.season)set.add(S._event.season);
-  for(const a of Object.values(S.archive||{}))if(a?.event?.season)set.add(a.event.season);
-  return[...set].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));}
-// Which season the lists show: the one picked, else the live event's, else the newest.
+const todayStr=()=>new Date().toLocaleDateString("en-CA");
+function seasonList(){return(S.lib?.seasons||[]).map(x=>typeof x==="string"?{id:"s_"+x,name:x,start:"",end:""}:x).filter(x=>x&&x.name)
+  .sort((a,b)=>(b.start||"0").localeCompare(a.start||"0")||a.name.localeCompare(b.name));}
+const seasonForDate=d=>d?seasonList().find(x=>x.start&&x.end&&x.start<=d&&d<=x.end)||null:null;
+// The season an event belongs in, from its date.
+function seasonOfEvent(ev){const m=seasonForDate(ev?.date);if(m)return m.name;
+  return seasonList().some(x=>!x.start&&x.name===ev?.season)?ev.season:"";}
+function allSeasons(){const names=seasonList().map(x=>x.name),set=new Set(names);
+  for(const e of [S._event,...Object.values(S.archive||{}).map(a=>a?.event)])if(e?.season&&!set.has(e.season)){set.add(e.season);names.push(e.season);}
+  return names;}
+// Which season the lists show: the one picked, else today's, else the live event's, else the newest.
 function curSeason(key,only){key=key||"htg_season";let v=null;try{v=localStorage.getItem(key);}catch(e){v=S["mem_"+key]||null;}
-  const list=only||allSeasons();if(only&&!list.includes(S._event?.season))return list.includes(v)||v===ALLSEASONS||v===NOSEASON?v:(list[0]||ALLSEASONS);if(v===ALLSEASONS||v===NOSEASON||(v&&list.includes(v)))return v;
-  return S._event?.season||list[0]||ALLSEASONS;}
+  const list=only||allSeasons();if(v===ALLSEASONS||v===NOSEASON||(v&&list.includes(v)))return v;
+  const now=seasonForDate(todayStr())?.name;
+  return[now,S._event?.season].find(x=>x&&list.includes(x))||list[0]||ALLSEASONS;}
 function setSeason(v,key){key=key||"htg_season";try{localStorage.setItem(key,v);}catch(e){S["mem_"+key]=v;}schedule();}
-const seasonsOf=list=>[...new Set(list.map(e=>e.season).filter(Boolean))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+// Seasons used by these events, newest first.
+const seasonsOf=list=>{const last={};for(const e of list)if(e.season)last[e.season]=[last[e.season]||"",e.date||""].sort()[1];
+  return Object.keys(last).sort((a,b)=>last[b].localeCompare(last[a]));};
 const inSeason=(ev,sel)=>sel===ALLSEASONS||(sel===NOSEASON?!ev.season:ev.season===sel);
 // only=true lists just the seasons that the given events use (for the Tracker).
 function seasonFilter(key,list,only){const all=only?seasonsOf(list):allSeasons(),sel=curSeason(key,only?all:null),none=list.some(ev=>!ev.season);
@@ -1545,6 +1559,57 @@ function seasonFilter(key,list,only){const all=only?seasonsOf(list):allSeasons()
       ...all.map(n=>el("option",{value:n,selected:sel===n},n)),
       none?el("option",{value:NOSEASON,selected:sel===NOSEASON},"No season"):null,
       el("option",{value:ALLSEASONS,selected:sel===ALLSEASONS},"All seasons")));}
+// Keeps every event's season in line with the season dates (director only).
+let seasonSyncing=false;async function syncSeasons(){if(seasonSyncing||!S.me.isOwner||!S.libLoaded||!S.lib||!S.archLoaded)return;
+  const jobs=[];const live=S._event;
+  if(live&&!S.past&&(live.season||"")!==seasonOfEvent(live)){const v=seasonOfEvent(live);jobs.push(()=>saveEvent(e=>{e.season=v;}));}
+  for(const [id,a] of Object.entries(S.archive||{})){if(!a?.event)continue;const v=seasonOfEvent(a.event);
+    if((a.event.season||"")!==v){const arc=clone(a);arc.event.season=v;S.archive[id]=arc;jobs.push(()=>write("archive/"+id,arc));}}
+  if(!jobs.length)return;seasonSyncing=true;try{for(const j of jobs)await j();}catch(e){}finally{seasonSyncing=false;schedule();}}
+const rangeText=(a,b)=>{if(!a||!b)return"No dates set";const f=(d,y)=>new Date(d+"T12:00").toLocaleDateString([], y?{month:"short",day:"numeric",year:"numeric"}:{month:"short",day:"numeric"});
+  return a.slice(0,4)===b.slice(0,4)?`${f(a)} – ${f(b,1)}`:`${f(a,1)} – ${f(b,1)}`;};
+function seasonsCard(){const list=seasonList(),evs=[S._event,...Object.values(S.archive||{}).map(a=>a?.event)].filter(Boolean),today=todayStr();
+  const uniq=[];const seen=new Set();for(const e of evs){const k=(e.eid||"")+"|"+e.name+"|"+e.date;if(!seen.has(k)){seen.add(k);uniq.push(e);}}
+  const loose=uniq.filter(e=>!seasonForDate(e.date)).length;
+  return el("section",{class:"panel sec evcard",id:"seasons"},
+    el("div",{class:"row",style:"justify-content:space-between;align-items:center"},el("h3",{style:"margin:0",text:`Seasons${list.length?" ("+list.length+")":""}`}),
+      el("button",{onclick:()=>{S.seasonModal={id:null};schedule();}},"+ Add season")),
+    list.length?el("div",{},...list.map(x=>{const n=uniq.filter(e=>seasonForDate(e.date)?.id===x.id||(!x.start&&e.season===x.name)).length,cur=x.start&&x.start<=today&&today<=x.end,key="season:"+x.id;
+      return el("div",{class:"evrow seasonrow"},el("div",{class:"evmain"},
+        el("div",{class:"evtitle"},cur?el("span",{class:"chip stat live",text:"Current"}):null,el("strong",{text:x.name})),
+        el("div",{class:"muted small",text:`${rangeText(x.start,x.end)} · ${n} event${n===1?"":"s"}`}),
+        !x.start?el("div",{class:"small warntext",text:"Set this season's dates so events are placed in it automatically."}):null,
+        el("div",{class:"row evact"},el("button",{onclick:()=>{S.seasonModal={id:x.id};schedule();}},x.start?"Edit":"Set dates"),
+          el("button",{class:"ghost",onclick:()=>evAsk(key,`Delete the season “${x.name}”? Its ${n} event${n===1?"":"s"} stay, listed under No season until another season covers their dates.`,"Delete season",
+            ()=>saveLib(l=>{l.seasons=(l.seasons||[]).filter(y=>(typeof y==="string"?"s_"+y:y.id)!==x.id);},`Deleted season “${x.name}”`))},"Delete")),
+        evAskBox(key)));}))
+      :el("p",{class:"muted",style:"margin:0"},"Add a season with its start and end dates. Events are placed in the season their date falls in, automatically."),
+    list.length&&loose?el("p",{class:"muted small",style:"margin:8px 0 0"},`${loose} event${loose===1?" isn't":"s aren't"} inside any season's dates, so ${loose===1?"it's":"they're"} under No season.`):null);}
+function seasonModal(){const M=S.seasonModal;if(!M)return null;const x=M.id?seasonList().find(y=>y.id===M.id):null;
+  const close=()=>{S.seasonModal=null;S.seasonDraft=null;schedule();};
+  const last=seasonList().filter(y=>y.end).map(y=>y.end).sort().pop();
+  const nextStart=last?new Date(new Date(last+"T12:00").getTime()+864e5).toLocaleDateString("en-CA"):`${new Date().getFullYear()}-01-01`;
+  const D=S.seasonDraft=S.seasonDraft||(x?{name:x.name,start:x.start||"",end:x.end||""}:{name:`${nextStart.slice(0,4)} Season`,start:nextStart,end:`${nextStart.slice(0,4)}-12-31`});
+  const f=(k,label,type)=>el("label",{class:"f"},label,el("input",{id:"sm_"+k,type:type||"text",value:D[k]||"",oninput:e=>D[k]=e.target.value,onchange:()=>schedule()}));
+  const others=seasonList().filter(y=>!x||y.id!==x.id);
+  const clash=D.start&&D.end?others.find(y=>y.start&&y.end&&y.start<=D.end&&D.start<=y.end):null;
+  const evs=[S._event,...Object.values(S.archive||{}).map(a=>a?.event)].filter(e=>e&&e.date&&D.start&&D.end&&D.start<=e.date&&e.date<=D.end);
+  const names=[...new Set(evs.map(e=>e.name))];
+  const save=async()=>{const name=D.name.trim();
+    if(!name)return toast("The season needs a name");if(others.some(y=>y.name.toLowerCase()===name.toLowerCase()))return toast("There's already a season with that name");
+    if(!D.start||!D.end)return toast("Set the start and end dates");if(D.end<D.start)return toast("The end date is before the start date");
+    if(clash)return toast(`Those dates overlap “${clash.name}”`);
+    const rec={id:x?x.id:rid("s"),name,start:D.start,end:D.end};
+    await saveLib(l=>{const arr=(l.seasons||[]).map(y=>typeof y==="string"?{id:"s_"+y,name:y,start:"",end:""}:y).filter(y=>y.id!==rec.id);arr.push(rec);l.seasons=arr;},
+      `${x?"Updated":"Added"} season “${name}” (${rangeText(D.start,D.end)})`);
+    setSeason(name);close();};
+  return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
+    el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"smh",style:"max-width:420px"},
+      el("h2",{id:"smh",text:x?"Edit season":"Add season"}),
+      el("div",{class:"grid"},f("name","Season name"),el("span"),f("start","Starts","date"),f("end","Ends","date")),
+      clash?el("p",{class:"small warntext",style:"margin:0"},`These dates overlap “${clash.name}” (${rangeText(clash.start,clash.end)}). Seasons can't overlap.`)
+        :el("p",{class:"muted small",style:"margin:0"},names.length?`${names.length} event${names.length===1?"":"s"} fall in these dates: ${names.slice(0,4).join(", ")}${names.length>4?"…":""}.`:"No events fall in these dates yet. Events you add with a date in this range go in this season."),
+      el("div",{class:"row",style:"justify-content:flex-end"},el("button",{class:"ghost",onclick:close},"Cancel"),el("button",{class:"primary",onclick:save},x?"Save":"Add season"))));}
 function dateBlock(ev){const d=ev.date?new Date(ev.date+"T12:00"):null;
   return el("div",{class:"datebk"},el("span",{class:"m",text:d?d.toLocaleDateString([], {month:"short"}):"—"}),el("span",{class:"d",text:d?String(d.getDate()):""}),
     el("span",{class:"w",text:d?d.toLocaleDateString([], {weekday:"short"}):"No date"}),ev.time?el("span",{class:"t",text:evTime(ev)}):null);}
@@ -1592,21 +1657,19 @@ function eventsSection(){const live=S._event,sel=curSeason(),every=upcomingEvent
       el("button",{class:"collapser","aria-expanded":open?"true":"false",onclick:()=>{pastOpenPref(!open);schedule();}},
         el("h3",{text:`Past events${sname}${past.length?" ("+past.length+")":""}`}),el("span",{class:"muted small",text:open?"Hide ▴":"Show ▾"})),
       open?(past.length?el("div",{},...past.map(([id,a])=>row(a.event,"past",id,a))):el("p",{class:"muted",style:"margin:0"},"Events you mark complete show here once another event goes live or you take them offline.")):null),
-    restoreCard()];}
+    seasonsCard(),restoreCard()];}
 function pastOpenPref(v){try{if(v!==undefined)localStorage.setItem("htg_past_open",v?"1":"0");return localStorage.getItem("htg_past_open")==="1";}catch(e){if(v!==undefined)S.pastOpenMem=v;return!!S.pastOpenMem;}}
 // Pop-ups: add a new event, or edit an event's details.
 function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModal=null;S.evDraft=null;schedule();};
   const isNew=M.kind==="new",src=isNew?null:(M.id?S.archive?.[M.id]?.event:S._event);if(!isNew&&!src){S.evModal=null;return null;}
-  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:new Date().toISOString().slice(0,10),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||"",season:(c=>c===ALLSEASONS||c===NOSEASON?(S._event?.season||allSeasons()[0]||""):c)(curSeason())}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||"",season:src.season||""});
+  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:new Date().toISOString().slice(0,10),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||""}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||""});
   const f=(k,label,type)=>el("label",{class:"f"},label,el("input",{id:"em_"+k,type:type||"text",value:D[k]||"",oninput:e=>D[k]=e.target.value,onchange:()=>{if(k==="date"||k==="time")schedule();}}));
-  const save=async()=>{if(S.evBusy)return;const season=D.season==="__new"?(D.newSeason||"").trim():(D.season||"");
-    if(D.season==="__new"&&!season)return toast("Type a name for the new season");
-    const patch={name:D.name.trim(),date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim(),season};
+  const save=async()=>{if(S.evBusy)return;const season=seasonOfEvent({date:D.date});
+    const patch={name:D.name.trim(),date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim()};
     if(patch.time&&!patch.tz)return toast("Choose the time zone for the start time");if(!patch.name)return toast("The event needs a name");
     S.evBusy=true;schedule();
-    try{if(season&&!(S.lib?.seasons||[]).includes(season))await saveLib(l=>{l.seasons=(l.seasons||[]).concat(season);});
-      if(isNew){const id=await addUpcoming(patch);setSeason(season||NOSEASON);S.evModal=null;S.evDraft=null;openSetup(id);toast("Added to Upcoming events. Set the format and roster here. It isn't live yet.");}
-      else{const ch={};for(const k in patch)if((src[k]||"")!==patch[k])ch[k]=patch[k];if(Object.keys(ch).length)await saveDetails(M.id||null,ch);if(ch.season!==undefined&&curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);}
+    try{if(isNew){const id=await addUpcoming(patch);if(curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);S.evModal=null;S.evDraft=null;openSetup(id);toast("Added to Upcoming events. Set the format and roster here. It isn't live yet.");}
+      else{const ch={};for(const k in patch)if((src[k]||"")!==patch[k])ch[k]=patch[k];if(Object.keys(ch).length)await saveDetails(M.id||null,ch);if(ch.date&&curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);}
       S.evModal=null;S.evDraft=null;}
     catch(e){toast("Couldn't save: "+(e?.message||"error"));}
     S.evBusy=false;schedule();};
@@ -1616,11 +1679,9 @@ function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModa
       !isNew&&M.id?el("p",{class:"muted small",style:"margin:0"},(src.phase==="final"?"Past event.":"Not live.")+" Changes save to this event only and are logged."):null,
       el("div",{class:"grid"},f("name","Event name"),f("date","Date","date"),f("time","Start time","time"),
         el("label",{class:"f"},"Time zone",tzSelect("em_tz",D.tz,e=>{D.tz=e.target.value;schedule();})),f("venue","Location"),
-        el("label",{class:"f"},"Season",el("select",{id:"em_season",onchange:e=>{D.season=e.target.value;schedule();}},
-          ...allSeasons().map(n=>el("option",{value:n,selected:D.season===n},n)),
-          el("option",{value:"",selected:!D.season},"No season"),
-          el("option",{value:"__new",selected:D.season==="__new"},"+ New season…"))),
-        D.season==="__new"?el("label",{class:"f"},"New season name",el("input",{id:"em_season_new",placeholder:`e.g. ${(D.date||"").slice(0,4)||new Date().getFullYear()} Season`,value:D.newSeason||"",oninput:e=>D.newSeason=e.target.value})):null),
+        null),
+      (n=>el("p",{class:"small",style:"margin:0",id:"em_seasonline"},"Season: ",n?el("strong",{text:n}):el("span",{class:"warntext",text:"no season covers this date"}),
+        el("span",{class:"muted",text:n?" (from the date)":". Add one under Seasons on the Events tab."})))(seasonOfEvent({date:D.date})),
       D.time&&D.tz?el("p",{class:"muted small",style:"margin:0"},"Shows as ",el("strong",{text:evTime({date:D.date,time:D.time,tz:D.tz},{local:true,tz:myTZ})}),". Hitters elsewhere also see it in their facility's time zone."):null,
       D.time&&D.tz?facilityTimesNote({date:D.date,time:D.time,tz:D.tz,siteTZ:(M.id?src.siteTZ:S._event?.siteTZ)||{},hitters:isNew?[]:(src.hitters||[])}):null,
       isNew?el("p",{class:"muted small",style:"margin:0"},"It's added to Upcoming events, hidden from hitters until you tap Go live. The format and divisions are copied from your last event."):null,
@@ -1655,7 +1716,7 @@ async function deleteEvent(id,ev){await S.db.doc("archive/"+id).delete();delete 
 async function addLiveLog(t){const L=clone(S._admin)||{};L.log=[{at:Date.now(),t,ev:S._event?.eid||""}].concat(L.log||[]).slice(0,300);S._admin=L;await write("admin/state",L);}
 // New events start as Upcoming, with the format of the live (or latest) event.
 async function addUpcoming(patch){const base=S._event||upcomingEvents().concat(pastEvents()).map(x=>x[1].event)[0]||defaultEvent();
-  const nev=Object.assign(defaultEvent(),{rrSets:base.rrSets,balls:base.balls,mpBalls:base.mpBalls,divisions:clone(base.divisions)},patch,{eid:rid("e"),phase:"setup"});
+  const nev=Object.assign(defaultEvent(),{rrSets:base.rrSets,balls:base.balls,mpBalls:base.mpBalls,divisions:clone(base.divisions)},patch,{eid:rid("e"),phase:"setup"});nev.season=seasonOfEvent(nev);
   const id=nev.eid;S.archive=Object.assign({},S.archive,{[id]:{event:nev,admin:{},createdAt:Date.now()}});
   await write("archive/"+id,S.archive[id]);await addLiveLog(`Added upcoming event “${nev.name}” (${nev.date||"no date"}).`);return id;}
 // Set up an upcoming event with the usual Live Event tools, without it being live.
@@ -1762,7 +1823,7 @@ render();
   db.doc("private/hitters").onSnapshot(s=>{S.priv=s.exists?s.data():(S.me.isOwner?{emails:{}}:null);S.privLoaded=!s.metadata.fromCache||s.exists;schedule();},()=>{});
   db.doc("private/library").onSnapshot(s=>{setTimeout(ensureCode,0);S.lib=s.exists?s.data():(S.me.isOwner?{hitters:{}}:null);S.libLoaded=!s.metadata.fromCache||s.exists;schedule();},()=>{});
   for(const col of ["joins","rr","commits","reveals"])db.collection(col).onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S[col]=o;schedule();},err);
-  db.collection("archive").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.archive=o;schedule();},()=>{});
+  db.collection("archive").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.archive=o;S.archLoaded=true;schedule();},()=>{});
   db.collection("vault").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.vault=o;schedule();},err);
   schedule();})();
 })();
