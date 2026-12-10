@@ -281,6 +281,7 @@
       return api("/api/auth/logout", { method: "POST" });
     },
     signOutOthers: () => api("/api/auth/signout-others", { method: "POST" }),
+    sendInvites: (event, people) => api("/api/invite", { method: "POST", body: JSON.stringify({ event, people }) }),
     getCode: () => code,
     // Checks a spectator code against the server, then remembers it on this device.
     useCode: async (c) => {

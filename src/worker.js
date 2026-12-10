@@ -9,6 +9,7 @@ const CODE_MINUTES = 10;
 const CODE_RESEND_SECONDS = 30;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_DOC_BYTES = 900_000;
+const INVITE_DAYS = 14;    // an emailed invite link works this long (or until the next event goes live)
 
 // Collections a signed-in hitter or scorekeeper may write, only at <coll>/<their id>.
 const SELF_WRITE = new Set(["joins", "rr", "commits", "reveals", "vault"]);
@@ -54,6 +55,8 @@ async function route(req, env, url, ctx) {
   }
   if (p === "/api/auth/start" && m === "POST") return authStart(req, env);
   if (p === "/api/auth/verify" && m === "POST") return authVerify(req, env, url);
+  if (p === "/api/auth/invite" && m === "GET") return inviteSignIn(env, url);
+  if (p === "/api/invite" && m === "POST") return sendInvites(req, env, me, url);
   if (p === "/api/auth/logout" && m === "POST") {
     const t = cookie(req, SESSION_COOKIE);
     if (t) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha(t)).run();
@@ -68,6 +71,8 @@ async function route(req, env, url, ctx) {
       const chunk = drop.slice(i, i + 90);
       await env.DB.prepare(`DELETE FROM sessions WHERE token_hash IN (${chunk.map(() => "?").join(",")})`).bind(...chunk).run();
     }
+    // Invite links from the last event stop working too.
+    await env.DB.prepare("DELETE FROM invite_links").run();
     later(notifyHub(env, { signOutOthers: true }));
     return json({ ok: true, signedOut: drop.length });
   }
@@ -157,6 +162,73 @@ async function authVerify(req, env, url) {
   return json(publicMe(user, env), 200, {
     "Set-Cookie": `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly${secure}; SameSite=Lax`,
   });
+}
+
+/* ---------- invites ---------- */
+
+const esc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Director only: emails each person an invite with a link that signs them in.
+async function sendInvites(req, env, me, url) {
+  if (!me || !isOwnerEmail(env, me.email)) return json({ error: "Director only" }, 403);
+  const b = await body(req), ev = b.event || {}, now = Date.now();
+  const people = (Array.isArray(b.people) ? b.people : []).map((x) => ({ ...x, email: normEmail(x.email) })).filter((x) => validEmail(x.email)).slice(0, 100);
+  if (!people.length) return json({ error: "Nobody with a valid email to invite" }, 400);
+  const app = env.APP_NAME || "Hit The Grid";
+  const from = env.FROM_EMAIL || `${app} <login@hitthegrid.app>`;
+  const until = new Date(now + INVITE_DAYS * 86_400_000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  const mails = [], links = {};
+  for (const x of people) {
+    const token = rand(32), link = `${url.origin}/api/auth/invite?t=${token}`;
+    await env.DB.prepare("INSERT INTO invite_links(token_hash,email,name,expires_at) VALUES(?,?,?,?)")
+      .bind(await sha(token), x.email, String(x.name || "").slice(0, 80), now + INVITE_DAYS * 86_400_000).run();
+    links[x.email] = link;
+    const role = x.role === "scorekeeper" ? "a scorekeeper" : "a hitter";
+    const first = String(x.name || "").trim().split(/\s+/)[0];
+    const rows = [["Event", ev.name], ["When", ev.when], ["Where", x.site || ev.venue]].filter((r) => r[1]);
+    const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;color:#13201a;max-width:520px">
+      <p>${first ? "Hi " + esc(first) + "," : "Hi,"}</p>
+      <p>You've been added to <strong>${esc(ev.name || "an event")}</strong> as ${role}.</p>
+      <table style="border-collapse:collapse;margin:8px 0 16px">${rows.map((r) => `<tr><td style="color:#5b6b62;padding:2px 16px 2px 0">${r[0]}</td><td style="padding:2px 0"><strong>${esc(r[1])}</strong></td></tr>`).join("")}</table>
+      <p style="margin:0 0 20px"><a href="${link}" style="background:#1f6b46;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">Open ${esc(app)}</a></p>
+      <p>Your sign-in email is <strong>${esc(x.email)}</strong>. The button signs you in on the phone or computer you open it on and takes you to Enter scores. It works until ${until}.</p>
+      <p style="color:#5b6b62">If you need to sign in again later, go to ${esc(url.host)} and use this email address. We'll send you a code.</p></div>`;
+    const text = `You've been added to ${ev.name || "an event"} as ${role}.\n${rows.map((r) => r[0] + ": " + r[1]).join("\n")}\n\nOpen ${app} (signs you in and goes to Enter scores, works until ${until}):\n${link}\n\nYour sign-in email is ${x.email}. To sign in again later, go to ${url.host} and use this email address.`;
+    mails.push({ from, to: [x.email], subject: `You're invited: ${ev.name || app}`, html, text });
+  }
+  // Testing mode only: no email service, so hand the links back.
+  if (env.DEV_SHOW_CODES === "1" || !env.RESEND_API_KEY) return json({ ok: true, sent: 0, devLinks: links });
+  const r = await fetch("https://api.resend.com/emails/batch", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(mails),
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    console.error("resend batch", r.status, t);
+    return json({ error: r.status === 429 ? "The email service's daily limit was reached. Try again tomorrow." : "The invite emails couldn't be sent." }, 502);
+  }
+  return json({ ok: true, sent: mails.length });
+}
+
+// Opening an invite link: sign that email in, then go to Enter scores.
+async function inviteSignIn(env, url) {
+  const t = url.searchParams.get("t") || "", now = Date.now();
+  const row = t ? await env.DB.prepare("SELECT * FROM invite_links WHERE token_hash=? AND expires_at>?").bind(await sha(t), now).first() : null;
+  if (!row) return new Response(null, { status: 302, headers: { Location: "/?invite=expired#enter" } });
+  let user = await env.DB.prepare("SELECT * FROM users WHERE email=?").bind(row.email).first();
+  if (!user) {
+    user = { id: "u_" + rand(12), email: row.email, name: row.name || "", created_at: now };
+    await env.DB.prepare("INSERT INTO users(id,email,name,created_at) VALUES(?,?,?,?)").bind(user.id, user.email, user.name, user.created_at).run();
+  }
+  const token = rand(32);
+  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await sha(token), user.id, now + SESSION_DAYS * 86_400_000).run();
+  await env.DB.prepare("DELETE FROM invite_links WHERE expires_at<?").bind(now).run();
+  const secure = url.protocol === "https:" ? "; Secure" : "";
+  return new Response(null, { status: 302, headers: {
+    Location: "/?invited=1#enter",
+    "Set-Cookie": `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly${secure}; SameSite=Lax`,
+  } });
 }
 
 async function currentUser(req, env) {
