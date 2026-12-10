@@ -294,6 +294,7 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .datebk .w{font-size:11px;color:var(--muted)}.datebk .t{font-size:11px;font-weight:600;margin-top:3px}
 .evmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .evtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.evtitle strong{font-size:16px}
+.invline{border-top:1px solid var(--line);padding-top:10px}
 .check{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.check input{width:auto;margin:0}
 .warntext{color:#9a5b00}
 .seasonpick{display:flex;align-items:center;gap:6px;margin:0}.seasonpick select{width:auto;min-width:140px}
@@ -1067,7 +1068,7 @@ function hitterModal(hid){const ev=EV(),L=hid?(libH(hid)||hitter(hid)):null,eh=h
         el("label",{class:"f"},"Country",ctry),el("label",{class:"f"},"Facility",site),
         el("button",{type:"submit",hidden:true,tabindex:"-1","aria-hidden":"true"})),
       !facList().some(f=>!f.archived)?el("div",{class:"note small",text:"Add facilities in the Facility Library to pick them here."}):null,
-      isNew&&S.addToEvent&&canInviteNow()?inviteCheck("invNew",1," Email them an invite to this event"):null,
+      isNew&&S.addToEvent?(canInviteNow()?inviteCheck("invNew",1," Email them an invite to this event"):el("p",{class:"muted small",style:"margin:0"},"✉ This event isn't live yet. You can email invites when you go live.")):null,
       eh?el("div",{class:"note small"},el("strong",{text:"Login: "}),logins.length?logins.map(pname).join(", "):"Not linked yet"):null,
       el("div",{class:"row",style:"justify-content:space-between"},
         eh?(eh.status==="withdrawn"?el("button",{class:"pill",lockReason:rosterLocked()?LOCKMSG:null,onclick:()=>saveEvent(e=>e.hitters.find(x=>x.id===hid).status="active","Reinstated "+eh.name)},"Reinstate")
@@ -1122,7 +1123,9 @@ function pickerModal(){const ev=EV(),q=(D.pk_q||"").toLowerCase(),loc=D.pk_loc||
         el("div",{class:"row"},el("button",{class:"ghost",onclick:close},"Cancel"),el("button",{class:"primary",disabled:!sel.size,onclick:async()=>{const ids=[...sel];close();await addToEvent(ids);
           const inv=canInviteNow()&&S.invPick?ids.map(hitterInvite).filter(Boolean):[];if(inv.length)await sendInvites(inv,true);
           toast(`Added ${ids.length} to this event`+(inv.length?` and emailed ${inv.length} invite${inv.length===1?"":"s"}`:""));}},sel.size?`Add ${sel.size} to event`:"Add to event"))),
-      (n=>sel.size?(canInviteNow()?(n?inviteCheck("invPick",n):el("p",{class:"muted small",style:"margin:0"},"None of the selected hitters has an email, so no invites will go out.")):S.pastSetup?el("p",{class:"muted small",style:"margin:0"},"This event isn't live yet. You can email invites when you go live."):null):null)([...sel].filter(id=>libH(id)?.email).length)));}
+      (n=>el("div",{class:"invline"},canInviteNow()?(sel.size&&!n?el("p",{class:"muted small",style:"margin:0"},"✉ None of the selected hitters has an email in the library, so no invite will go out.")
+          :inviteCheck("invPick",n,sel.size?null:" Email an invite to the ones I add (if they have an email)"))
+        :el("p",{class:"muted small",style:"margin:0"},"✉ Invites: this event isn't live yet, so no emails go out now. When you tap Go live, you can email the whole roster.")))([...sel].filter(id=>libH(id)?.email).length)));}
 const setArch=(id,v)=>saveLib(l=>{l.hitters[id]=Object.assign({},l.hitters[id],{archived:v});},`${v?"Archived":"Reinstated"} in library: ${libH(id).name}`);
 const openEventsFor=id=>inEvent(id)&&EV().phase!=="final"?1:0;
 function eventsTag(id){const n=openEventsFor(id);return n?el("span",{class:"ok",text:`In ${n} open event${n>1?"s":""}`}):null;}
