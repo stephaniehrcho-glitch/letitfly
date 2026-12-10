@@ -598,6 +598,10 @@ function drawBracketLines(){if(!document.querySelectorAll)return;
     const midOf=c=>{const ss=c.querySelectorAll(".slot"),r=c.getBoundingClientRect();return ss.length>=2?(ss[0].getBoundingClientRect().top+ss[1].getBoundingClientRect().bottom)/2:(r.top+r.bottom)/2;};
     R.querySelectorAll(".mw.feed").forEach(mw=>{const cs=mw.querySelectorAll("[data-mid]");if(cs.length!==1)return;const c=cs[0];c.style.transform="";
       const slot=R.querySelector(`[data-from="${c.getAttribute("data-mid")}"]`);if(!slot)return;const sr=slot.getBoundingClientRect();c.style.transform=`translateY(${Math.round((sr.top+sr.bottom)/2+18-midOf(c))}px)`;});
+    // A play-in card nudged down to line up with its finals slot can hang below
+    // the columns; pad the bracket so it isn't cut off.
+    R.style.paddingBottom="";{const rb=R.getBoundingClientRect().bottom;let over=0;R.querySelectorAll(".mw.feed [data-mid]").forEach(c=>{over=Math.max(over,c.getBoundingClientRect().bottom-rb);});
+      if(over>0)R.style.paddingBottom=Math.ceil(over+4)+"px";}
     const base=R.getBoundingClientRect();
     const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("class","blines");svg.setAttribute("width",R.scrollWidth);svg.setAttribute("height",R.scrollHeight);
     const rel=el=>{const b=el.getBoundingClientRect();return{l:b.left-base.left,r:b.right-base.left,t:b.top-base.top,b:b.bottom-base.top,cy:(b.top+b.bottom)/2-base.top};};
