@@ -1390,8 +1390,10 @@ function signInBox(){const L=S.login=S.login||{step:S.needName?"name":"email",em
   if(S.needName)L.step="name";
   const run=async fn=>{if(L.busy)return;L.busy=true;L.err="";schedule();try{await fn();}catch(e){L.err=e.message||"Something went wrong";}L.busy=false;schedule();};
   const send=()=>run(async()=>{const r=await LIF.startLogin(L.email.trim());L.devCode=r.devCode||"";L.code="";L.step="code";S.focusId="li_code";});
-  const verify=()=>run(async()=>{const r=await LIF.verifyLogin(L.email.trim(),L.code,"");if(!r.name){S.needName=true;L.step="name";S.focusId="li_name";return;}location.reload();});
-  const saveName=()=>run(async()=>{if(!L.name.trim())throw new Error("Enter your name");await LIF.setName(L.name.trim());location.reload();});
+  // Hitters and scorekeepers land on Enter scores after signing in.
+  const done=()=>{if(S.role==="hitter"||S.role==="scorekeeper"){try{history.replaceState(null,"",location.pathname+"#enter");}catch(e){location.hash="enter";}}location.reload();};
+  const verify=()=>run(async()=>{const r=await LIF.verifyLogin(L.email.trim(),L.code,"");if(!r.name){S.needName=true;L.step="name";S.focusId="li_name";return;}done();});
+  const saveName=()=>run(async()=>{if(!L.name.trim())throw new Error("Enter your name");await LIF.setName(L.name.trim());done();});
   const enter=f=>e=>{if(e.key==="Enter"){e.preventDefault();f();}};
   const box=[];
   if(L.step==="email"){
