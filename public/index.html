@@ -1753,7 +1753,7 @@ function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModa
         null),
       (n=>el("p",{class:"small",style:"margin:0",id:"em_seasonline"},"Season: ",n?el("strong",{text:n}):el("span",{class:"warntext",text:"no season covers this date"}),
         el("span",{class:"muted",text:n?" (from the date)":". Add one on the Seasons tab."})))(seasonOfEvent({date:D.date})),
-      D.time&&D.tz?el("p",{class:"muted small",style:"margin:0"},"Shows as ",el("strong",{text:evTime({date:D.date,time:D.time,tz:D.tz},{local:true,tz:myTZ})}),". Hitters elsewhere also see it in their facility's time zone."):null,
+      D.time&&D.tz?el("p",{class:"muted small",style:"margin:0"},"Shows as ",el("strong",{text:evTime({date:D.date,time:D.time,tz:D.tz})}),", with the zone always spelled out. Hitters linked to a facility in another zone also see their facility's time."):null,
       D.time&&D.tz?facilityTimesNote({date:D.date,time:D.time,tz:D.tz,siteTZ:(M.id?src.siteTZ:S._event?.siteTZ)||{},hitters:isNew?[]:(src.hitters||[])}):null,
       isNew?el("p",{class:"muted small",style:"margin:0"},"It's added to Upcoming events, hidden from hitters until you tap Go live. The format and divisions are copied from your last event."):null,
       el("div",{class:"row",style:"justify-content:flex-end"},el("button",{class:"ghost",onclick:close},"Cancel"),
@@ -1830,7 +1830,9 @@ function syncSiteTZ(){const ev=EV();if(!ev||S.importing||!S.libLoaded||!S.lib||S
 // The viewer's zone: their facility's, if they're linked to one; otherwise their phone's.
 function viewerTZ(){const ev=EV(),a=(ev?.assign||{})[S.me.id]||[];
   for(const x of a){const site=x.startsWith("loc:")?x.slice(4):x.startsWith("for:")?null:hitter(x)?.site;const z=site&&ev.siteTZ?.[site];if(z)return z;}
-  return myTZ;}
+  // Never fall back to the phone's own zone: someone whose phone says Pacific
+  // may be hitting at an Eastern facility. Times show in the event's zone only.
+  return null;}
 // Start time at each facility in the roster (or all facilities with a zone).
 function facilityTimes(ev){const ms=startMs(ev);if(ms==null)return[];let z=ev.siteTZ||{};
   if(!Object.keys(z).length&&S.lib){z={};for(const f of Object.values(S.lib.facilities||{}))if(f&&f.tz&&!f.archived)z[facLabel(f)]=f.tz;}
