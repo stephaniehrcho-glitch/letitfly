@@ -295,6 +295,7 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .evmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .evtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.evtitle strong{font-size:16px}
 .invline{border-top:1px solid var(--line);padding-top:10px}
+.backlink{align-self:flex-start;padding:4px 0;border:0;background:none;color:var(--accent);font-weight:600}
 .check{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.check input{width:auto;margin:0}
 .warntext{color:#9a5b00}
 .seasonpick{display:flex;align-items:center;gap:6px;margin:0}.seasonpick select{width:auto;min-width:140px}
@@ -329,7 +330,8 @@ const S={db:null,user:null,me:{id:null,isOwner:false},canWrite:null,
 const D={}; // input drafts
 const vcache={};
 const VIEWS=["tracker","enter","director"];
-const view=()=>{if(S.view&&VIEWS.includes(S.view))return S.view;const h=(location.hash||"").slice(1);return VIEWS.includes(h)?h:"tracker"};
+// Enter scores is a pop-up over the current page (S.enterOpen), never a page of its own.
+const view=()=>{let v=S.view&&VIEWS.includes(S.view)?S.view:(location.hash||"").slice(1);if(v==="enter"){S.enterOpen=true;S.view=v="tracker";try{history.replaceState(null,"",location.pathname+location.search+"#tracker");}catch(e){}}return VIEWS.includes(v)?v:"tracker"};
 // While a past event is open (Tracker only), S.event and S.admin read from it,
 // so every Tracker tool, warning and undo works on that event. The live copies
 // live in S._event / S._admin and are what the live data feeds update.
@@ -341,7 +343,7 @@ Object.defineProperty(S,"event",{configurable:true,get(){const a=pastArc();retur
 Object.defineProperty(S,"admin",{configurable:true,get(){const a=pastArc();return a?pastAdmin(a):S._admin;},
   set(v){const a=pastArc();if(a)S.archive[S.past]=Object.assign({},a,{admin:{rr:v.rr||{},mpWinner:v.mpWinner||{},mpVal:v.mpVal||{},undo:(v.undo||[]).slice(-50)}});else S._admin=v;}});
 const leavePast=()=>{S.past=null;S.pastEdit=false;S.pastSetup=false;S.pastConfirm=null;};
-function goView(v){leavePast();S.print=false;S.view=v;S.confirm=null;S.modal=null;S.sub=null;S.warn=null;S.mpEdit=null;try{if(location.hash!=="#"+v)history.replaceState?history.replaceState(null,"","#"+v):location.hash=v;}catch(e){}schedule();scrollTo(0,0);}
+function goView(v){if(v==="enter"){S.enterOpen=true;S.modal=null;S.confirm=null;schedule();return;}S.enterOpen=false;leavePast();S.print=false;S.view=v;S.confirm=null;S.modal=null;S.sub=null;S.warn=null;S.mpEdit=null;try{if(location.hash!=="#"+v)history.replaceState?history.replaceState(null,"","#"+v):location.hash=v;}catch(e){}schedule();scrollTo(0,0);}
 
 /* ---------- helpers ---------- */
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
@@ -627,7 +629,8 @@ function render(){const app=document.getElementById("app");const a=document.acti
   if(EV())computeAll();
   document.body.classList.toggle("printing",!!S.print&&S.me.isOwner);
   if(S.print&&S.me.isOwner){app.replaceChildren(...printView());return;}
-  const v=S.spectate&&!signedIn?"tracker":view();app.replaceChildren(...[].concat(v==="enter"?vEnter():v==="director"?vDirector():vTracker()));
+  const v=S.spectate&&!signedIn?"tracker":view();app.replaceChildren(...[].concat(v==="director"?vDirector():vTracker()));
+  if(S.enterOpen){const p=enterPopup();if(p)app.append(p);}
   if(S.sub&&S.sub.startsWith("rrrow:")&&S.me.isOwner&&EV()&&hitter(S.sub.slice(6)))app.append(rrRowModal(S.sub.slice(6)));
   if(S.evModal&&S.me.isOwner&&view()==="director"){const m=evModal();if(m)app.append(m);}
   if(S.seasonModal&&S.me.isOwner&&view()==="director"){const m=seasonModal();if(m)app.append(m);}
@@ -646,7 +649,7 @@ function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signe
     el("a",{href:"#",class:"acct",text:"Leave event",onclick:e=>{e.preventDefault();LIF.leaveEvent();S.spectate=false;S.role=null;LIF.role(null);location.hash="";location.reload();}}),
     el("a",{href:"#",class:"acct",text:"Sign in",onclick:e=>{e.preventDefault();S.spectate=false;S.role=null;schedule();}}));return;}
   const tabs=[["tracker","Tracker"],["enter","Enter scores"]];if(S.me.isOwner||S.noDb)tabs.push(["director","Director"]);
-  document.getElementById("tabs").replaceChildren(...tabs.map(([k,l])=>el("a",{href:"#"+k,"aria-current":view()===k?"page":null,text:l,onclick:e=>{e.preventDefault();goView(k);}})),
+  document.getElementById("tabs").replaceChildren(...tabs.map(([k,l])=>el("a",{href:"#"+k,"aria-current":(k==="enter"?S.enterOpen:!S.enterOpen&&view()===k)?"page":null,text:l,onclick:e=>{e.preventDefault();goView(k);}})),
     S.me.id?el("a",{href:"#",class:"acct",text:"Sign out",onclick:async e=>{e.preventDefault();try{await LIF.logout()}catch(x){}location.hash="#tracker";location.reload();}})
       :el("a",{href:"#enter",class:"acct",text:"Sign in",onclick:e=>{e.preventDefault();goView("enter");}}));}
 const phaseName=p=>({setup:"Setup",rr:"Round robin",match:"Match play",final:"Complete"})[p]||"Setup";
@@ -773,7 +776,7 @@ function matchCard(r,seedOf,ph){if(!r)return el("div",{class:"match"});
   return el("div",{class:"match"},slot(r.a,r.ea,r.la),slot(r.b,r.eb,r.lb),st);}
 
 /* ---------- ENTER ---------- */
-function vEnter(){const ev=EV(),out=[el("div",{class:"sechead"},el("h2",{text:"Enter scores"}))];
+function vEnter(){const ev=EV(),out=[];
   const msg=(t)=>{out.push(el("div",{class:"panel"},el("p",{style:"margin:0"},t)));return out;};
   if(S.noDb)return msg("Couldn't reach Hit The Grid. Check your connection and reload.");
   if(!S.me.id||S.needName){out.push(signInBox());return out;}
@@ -797,7 +800,7 @@ function vEnter(){const ev=EV(),out=[el("div",{class:"sechead"},el("h2",{text:"E
     el("span",{class:"rmain"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:sm.t})),
     sm.act?el("span",{class:"ecta",text:sm.cta||"Enter"}):el("span",{class:"echev","aria-hidden":"true",text:"›"})))));
   if(mine.length>1){const sites=[...new Set(mine.map(x=>hitter(x)?.site).filter(Boolean))];if(sites.length)out.push(el("p",{class:"muted small",style:"margin:0",text:`You can enter for everyone at ${sites.join(", ")}. The first number submitted for a hitter counts.`}));}
-  if(S.modal&&S.modal.startsWith("enter:")){const h=hitter(S.modal.slice(6));if(h&&mine.includes(h.id))out.push(enterSheet(h));}
+
   return out;}
 function enterSummary(h){const ev=EV();if(h.status==="withdrawn")return{t:"Withdrawn"};
   const n=[...Array(ev.rrSets)].filter((_,i)=>rrCell(h.id,i)).length,ah=Object.keys(aheadOf(h.id)).length;
@@ -813,11 +816,24 @@ function enterSummary(h){const ev=EV();if(h.status==="withdrawn")return{t:"Withd
     return{t:`${live.round} vs ${opp} · locked in`+((live.a===h.id?live.eb:live.ea).committed?" · revealing":"")};}
   const lost=S.brackets.some(b=>Object.values(b.res).some(r=>(r.a===h.id||r.b===h.id)&&r.winner!==undefined&&r.winner!=="BYE"&&r.winner!==h.id));
   return{t:lost?"Eliminated":"Waiting for the next match"+(ah?` · ${ah} match set${ah>1?"s":""} banked`:"")};}
-function enterSheet(h){const close=()=>{S.modal=null;S.confirm=null;schedule();};
+// Hitters the signed-in person can enter for.
+const myHitters=()=>{const ev=EV();return ev&&S.me.id?ev.hitters.filter(h=>assigned(S.me.id,h.id)).map(h=>h.id):[];};
+function closeEnter(){S.enterOpen=false;S.modal=null;S.confirm=null;schedule();}
+function enterSheet(h,back){const close=closeEnter;
   return el("div",{class:"modal-back sheet-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal sheet panel",role:"dialog","aria-modal":"true","aria-label":"Enter scores for "+h.name},
+      back?el("button",{class:"ghost backlink",onclick:()=>{S.modal=null;S.confirm=null;schedule();}},"← All hitters"):null,
       el("div",{class:"sheethead"},el("h2",{},flc(h.country),h.name),el("div",{class:"row"},S.me.isOwner?undoBtn():null,el("button",{class:"ghost","aria-label":"Close",onclick:close},"Done"))),
       hitterEntry(h)));}
+// The Enter scores pop-up: straight to the entry box for someone with one
+// hitter, otherwise a list of their hitters first.
+function enterPopup(){const mine=myHitters(),signedIn=!!S.me.id&&!S.needName;
+  if(signedIn&&S.modal&&S.modal.startsWith("enter:")){const h=hitter(S.modal.slice(6));if(h&&mine.includes(h.id))return enterSheet(h,mine.length>1);}
+  if(signedIn&&mine.length===1&&EV()&&S.canWrite!==false){const h=hitter(mine[0]);if(h)return enterSheet(h,false);}
+  return el("div",{class:"modal-back sheet-back",onclick:e=>{if(e.target===e.currentTarget)closeEnter()}},
+    el("div",{class:"modal sheet panel",role:"dialog","aria-modal":"true","aria-label":"Enter scores"},
+      el("div",{class:"sheethead"},el("h2",{text:"Enter scores"}),el("button",{class:"ghost","aria-label":"Close",onclick:closeEnter},"Done")),
+      ...vEnter()));}
 function confirmBox(text,onyes){return el("div",{class:"confirm"},el("div",{},text),el("div",{class:"row"},
   el("button",{class:"primary",disabled:S.busy,onclick:onyes},"Confirm"),el("button",{class:"ghost",onclick:()=>{S.confirm=null;schedule()}},"Cancel")));}
 function hitterEntry(h){const ev=EV(),card=el("section",{class:"panel hcard"},el("div",{class:"sechead"},el("h3",{},flc(h.country),h.name),
@@ -1877,7 +1893,7 @@ function importCard(){const st=S.imp=S.imp||{busy:false,err:"",done:""};
 
 /* ---------- boot ---------- */
 window.addEventListener("hashchange",()=>{const h=(location.hash||"").slice(1);if(VIEWS.includes(h))S.view=h;S.confirm=null;S.modal=null;schedule()});
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(S.evModal){S.evModal=null;S.evDraft=null;}else if(S.warn)S.warn=null;else if(S.sub)S.sub=null;else if(S.modal)S.modal=null;else return;schedule();});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(S.evModal){S.evModal=null;S.evDraft=null;}else if(S.warn)S.warn=null;else if(S.sub)S.sub=null;else if(S.modal)S.modal=null;else if(S.enterOpen)S.enterOpen=false;else return;schedule();});
 render();
 (async()=>{const c=window.claude;if(!c||!c.use){S.noDb=true;schedule();return;}
   const [db,user]=await Promise.all([c.use("db"),c.use("user")]);
@@ -1885,9 +1901,9 @@ render();
   S.db=db;S.user=user;if(!user)S.authReady=true;
   S.role=LIF.role()||null;
   const qp=new URLSearchParams(location.search);
-  if(qp.has("invited")||qp.has("invite")){S.invited=qp.has("invited");S.view="enter";
+  if(qp.has("invited")||qp.has("invite")){S.invited=qp.has("invited");S.view="tracker";S.enterOpen=true;
     if(qp.get("invite")==="expired"){S.role="hitter";LIF.role("hitter");S.login={step:"email",email:"",code:"",name:"",err:"That invite link has expired or a newer event has gone live. Enter your email and we'll send you a sign-in code.",busy:false,devCode:""};}
-    try{history.replaceState(null,"",location.pathname+"#enter");}catch(e){}}
+    try{history.replaceState(null,"",location.pathname+"#tracker");}catch(e){}}
   window.addEventListener("htg-status",()=>schedule());
   window.addEventListener("htg-code-invalid",e=>{if(S.me.id)return;S.spectate=false;S.role="spectator";S.codeErr="That event code isn't active any more. Ask the director for the current one.";S.codeEntry=null;schedule();});
   if(user){try{const me=await user.me();S.me={id:me.id,isOwner:!!me.isOwner};}catch(e){}
