@@ -1027,7 +1027,7 @@ async function saveLib(mut,log){const l=clone(S.lib)||{};l.hitters=l.hitters||{}
 // Emails invites for the live event. people: [{hid?, email, name, role, site}]
 async function sendInvites(people,quiet){const ev=S._event;people=people.filter(x=>x&&validEmail(x.email)&&x.email);if(!ev||!people.length)return 0;
   const when=[dateText(ev.date),evTime(ev)].filter(Boolean).join(", ");
-  try{const r=await LIF.sendInvites({name:ev.name,when,venue:ev.venue||""},people.map(({email,name,role,site})=>({email,name,role,site})));
+  try{const r=await LIF.sendInvites({name:ev.name,when,venue:ev.venue||"",code:ev.code||""},people.map(({email,name,role,site})=>({email,name,role,site})));
     if(r.devLinks){window.htgDevLinks=Object.assign(window.htgDevLinks||{},r.devLinks);console.log("invite links",r.devLinks);}
     const now=Date.now(),hids=people.filter(x=>x.hid).map(x=>x.hid),sc=people.filter(x=>x.role==="scorekeeper");
     if(hids.length)await saveEvent(e=>{e.invitedAt=e.invitedAt||{};hids.forEach(h=>e.invitedAt[h]=now);},`Emailed invites: ${people.map(x=>x.name||x.email).join(", ")}`);
@@ -1446,8 +1446,9 @@ function codeBox(){const C=S.codeEntry=S.codeEntry||{code:"",err:S.codeErr||"",b
 function codePrefix(d){const x=new Date((d||new Date().toISOString().slice(0,10))+"T12:00");return x.toLocaleString("en-US",{month:"short"})+x.getDate()+"-"+x.getFullYear();}
 function makeCode(ev){const pre=codePrefix(ev.date);const used=(S.lib?.usedCodes||[]).filter(c=>c!==ev.code);let n=1;while(used.includes(pre+"-"+n))n++;return pre+"-"+n;}
 // Director only: give the event a code, and keep it in step with the date until round robin starts.
+const codeStale=ev=>!ev.code||!/^[A-Z][a-z]{2}\d{1,2}-\d{4}-\d+$/.test(ev.code)||(ev.phase==="setup"&&!ev.code.startsWith(codePrefix(ev.date)+"-"));
 function ensureCode(){if(S.past||S.importing)return;const ev=EV();if(!S.me.isOwner||!ev||!S.libLoaded||!S.lib||S.codeBusy)return;
-  const stale=!ev.code||!/^[A-Z][a-z]{2}\d{1,2}-\d{4}-\d+$/.test(ev.code)||(ev.phase==="setup"&&!ev.code.startsWith(codePrefix(ev.date)+"-"));if(!stale)return;
+  if(!codeStale(ev))return;
   const code=makeCode(ev),old=ev.code;S.codeBusy=true;
   Promise.all([saveEvent(e=>{e.code=code;}),saveLib(l=>{l.usedCodes=(l.usedCodes||[]).filter(c=>c!==old).concat(code);})]).finally(()=>{S.codeBusy=false;});}
 function codeCard(){const ev=EV();if(!ev)return null;const code=ev.code||"";const link=location.origin+"/?event="+code;
@@ -1774,6 +1775,8 @@ const liveInviteOpt=a=>{const n=(a.event.hitters||[]).filter(h=>h.status!=="with
 async function goLive(id,a){const cur=S._event,k=await stashLive();
   const ad=Object.assign(clone(S._admin||{}),{rr:a.admin?.rr||{},mpWinner:a.admin?.mpWinner||{},mpVal:a.admin?.mpVal||{},undo:a.admin?.undo||[]});
   ad.log=[{at:Date.now(),ev:a.event.eid||"",t:`Went live with “${a.event.name}” (${a.event.date||"no date"}).${cur?` “${cur.name}” moved to ${cur.phase==="final"?"Past":"Upcoming"} events.`:""}`}].concat(ad.log||[]);
+  let newCode=null;if(codeStale(a.event)){a=Object.assign({},a,{event:Object.assign({},a.event)});const old=a.event.code;newCode=a.event.code=makeCode(a.event);
+    await saveLib(l=>{l.usedCodes=(l.usedCodes||[]).filter(c=>c!==old).concat(newCode);});}
   await LIF.importDocs({"event/main":a.event,"admin/state":ad},{});
   if(id!==k)await S.db.doc("archive/"+id).delete();
   try{await LIF.signOutOthers();}catch(e){}

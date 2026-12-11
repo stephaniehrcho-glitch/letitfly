@@ -178,6 +178,14 @@ async function sendInvites(req, env, me, url) {
   const from = env.FROM_EMAIL || `${app} <login@hitthegrid.app>`;
   const until = new Date(now + INVITE_DAYS * 86_400_000).toLocaleDateString("en-US", { month: "long", day: "numeric" });
   const mails = [], links = {};
+  // Spectator code, so hitters can pass it on to friends and family.
+  const code = String(ev.code || "").slice(0, 40), watch = code ? `${url.origin}/?event=${encodeURIComponent(code)}` : "";
+  const specHtml = code ? `<div style="border-top:1px solid #dfe6e1;margin-top:20px;padding-top:16px">
+      <p style="margin:0 0 6px"><strong>Have someone who wants to follow the event?</strong></p>
+      <p style="margin:0 0 10px">Tell them to join as a spectator from <a href="${url.origin}" style="color:#1f6b46">${esc(url.host)}</a> and enter this code:</p>
+      <p style="font-size:24px;font-weight:700;letter-spacing:2px;margin:0 0 10px;font-family:ui-monospace,Menlo,monospace">${esc(code)}</p>
+      <p style="margin:0;color:#5b6b62">Or send them this link, which opens the event directly: <a href="${watch}" style="color:#1f6b46">${esc(watch.replace(/^https?:\/\//, ""))}</a></p></div>` : "";
+  const specText = code ? `\n\nHave someone who wants to follow the event?\nTell them to join as a spectator from ${url.host} and enter this code: ${code}\nOr send them this link: ${watch}` : "";
   for (const x of people) {
     const token = rand(32), link = `${url.origin}/api/auth/invite?t=${token}`;
     await env.DB.prepare("INSERT INTO invite_links(token_hash,email,name,expires_at) VALUES(?,?,?,?)")
@@ -192,8 +200,8 @@ async function sendInvites(req, env, me, url) {
       <table style="border-collapse:collapse;margin:8px 0 16px">${rows.map((r) => `<tr><td style="color:#5b6b62;padding:2px 16px 2px 0">${r[0]}</td><td style="padding:2px 0"><strong>${esc(r[1])}</strong></td></tr>`).join("")}</table>
       <p style="margin:0 0 20px"><a href="${link}" style="background:#1f6b46;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">Open ${esc(app)}</a></p>
       <p>Your sign-in email is <strong>${esc(x.email)}</strong>. The button signs you in on the phone or computer you open it on and takes you to Enter scores. It works until ${until}.</p>
-      <p style="color:#5b6b62">If you need to sign in again later, go to ${esc(url.host)} and use this email address. We'll send you a code.</p></div>`;
-    const text = `You've been added to ${ev.name || "an event"} as ${role}.\n${rows.map((r) => r[0] + ": " + r[1]).join("\n")}\n\nOpen ${app} (signs you in and goes to Enter scores, works until ${until}):\n${link}\n\nYour sign-in email is ${x.email}. To sign in again later, go to ${url.host} and use this email address.`;
+      <p style="color:#5b6b62">If you need to sign in again later, go to ${esc(url.host)} and use this email address. We'll send you a code.</p>${specHtml}</div>`;
+    const text = `You've been added to ${ev.name || "an event"} as ${role}.\n${rows.map((r) => r[0] + ": " + r[1]).join("\n")}\n\nOpen ${app} (signs you in and goes to Enter scores, works until ${until}):\n${link}\n\nYour sign-in email is ${x.email}. To sign in again later, go to ${url.host} and use this email address.${specText}`;
     mails.push({ from, to: [x.email], subject: `You're invited: ${ev.name || app}`, html, text });
   }
   // Testing mode only: no email service, so hand the links back.
