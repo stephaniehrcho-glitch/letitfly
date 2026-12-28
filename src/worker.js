@@ -18,6 +18,9 @@ const SPECTATOR_READ = new Set(["event", "admin", "rr", "commits", "reveals", "a
 const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 24);
 // Collections only the director can read (vault: director, or the owner of that doc).
 const OWNER_READ = new Set(["private"]);
+// Feedback from reviewers: the director and reviewers can read it; a reviewer
+// writes only feedback/<their id>_<anything>.
+const FEEDBACK = "feedback";
 
 export default {
   async fetch(req, env, ctx) {
@@ -66,7 +69,7 @@ async function route(req, env, url, ctx) {
     // Director only: a new event starts, so everyone else signs in fresh.
     if (!me || !isOwnerEmail(env, me.email)) return json({ error: "Director only" }, 403);
     const rs = await env.DB.prepare("SELECT s.token_hash, u.email FROM sessions s JOIN users u ON u.id=s.user_id").all();
-    const drop = (rs.results || []).filter((r) => !isOwnerEmail(env, r.email)).map((r) => r.token_hash);
+    const drop = (rs.results || []).filter((r) => !isOwnerEmail(env, r.email) && !isReviewerEmail(env, r.email)).map((r) => r.token_hash);
     for (let i = 0; i < drop.length; i += 90) {
       const chunk = drop.slice(i, i + 90);
       await env.DB.prepare(`DELETE FROM sessions WHERE token_hash IN (${chunk.map(() => "?").join(",")})`).bind(...chunk).run();
@@ -90,7 +93,13 @@ function isOwnerEmail(env, email) {
   const list = String(env.OWNER_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
   return list.includes(String(email || "").toLowerCase());
 }
-const publicMe = (u, env) => ({ id: u.id, email: u.email, name: u.name, isOwner: isOwnerEmail(env, u.email) });
+// Reviewers see everything the director sees but can't change anything
+// (except leaving feedback).
+function isReviewerEmail(env, email) {
+  const list = String(env.REVIEWER_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return list.includes(String(email || "").toLowerCase()) && !isOwnerEmail(env, email);
+}
+const publicMe = (u, env) => ({ id: u.id, email: u.email, name: u.name, isOwner: isOwnerEmail(env, u.email), isReviewer: isReviewerEmail(env, u.email) });
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
 
@@ -262,14 +271,17 @@ function visibleTo(path, v) {
   const [coll, id] = path.split("/");
   if (v.role === "owner") return true;
   if (v.role === "spect") return SPECTATOR_READ.has(coll);
+  if (coll === FEEDBACK) return v.role === "reviewer";
+  if (v.role === "reviewer" && OWNER_READ.has(coll)) return true;
   if (OWNER_READ.has(coll)) return false;
   if (coll === "vault") return id === v.uid;
   return true;
 }
 function canRead(path, me, env) {
   const [coll, id] = path.split("/");
-  const owner = me && isOwnerEmail(env, me.email);
-  if (OWNER_READ.has(coll)) return owner;
+  const owner = me && isOwnerEmail(env, me.email), reviewer = me && isReviewerEmail(env, me.email);
+  if (coll === FEEDBACK) return owner || reviewer;
+  if (OWNER_READ.has(coll)) return owner || reviewer;
   if (coll === "vault") return owner || (me && id === me.id);
   return true;
 }
@@ -277,6 +289,7 @@ function canWrite(path, me, env) {
   if (!me) return false;
   if (isOwnerEmail(env, me.email)) return true;
   const parts = path.split("/");
+  if (isReviewerEmail(env, me.email)) return parts[0] === FEEDBACK && String(parts[1] || "").startsWith(me.id + "_");
   return parts.length === 2 && SELF_WRITE.has(parts[0]) && parts[1] === me.id;
 }
 const validPath = (p) => typeof p === "string" && /^[A-Za-z0-9_-]{1,40}\/[A-Za-z0-9_.:~#-]{1,120}$/.test(p);
@@ -457,7 +470,7 @@ async function backup(env, me) {
 async function live(req, env, me, url) {
   if (req.headers.get("Upgrade") !== "websocket") return json({ error: "Expected a WebSocket" }, 426);
   let att;
-  if (me) att = { role: isOwnerEmail(env, me.email) ? "owner" : "user", uid: me.id };
+  if (me) att = { role: isOwnerEmail(env, me.email) ? "owner" : isReviewerEmail(env, me.email) ? "reviewer" : "user", uid: me.id };
   else {
     const code = normCode(url.searchParams.get("code"));
     const ev = code ? await env.DB.prepare("SELECT data FROM docs WHERE path='event/main'").first() : null;

@@ -296,6 +296,10 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .evtitle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.evtitle strong{font-size:16px}
 .invline{border-top:1px solid var(--line);padding-top:10px}
 .backlink{align-self:flex-start;padding:4px 0;border:0;background:none;color:var(--accent);font-weight:600}
+.fbbtn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;border-radius:999px;padding:11px 16px;font-weight:700;background:var(--accent);color:#fff;border:0;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+body.reviewing main{padding-bottom:80px}
+.reviewbar{border-left:4px solid var(--accent)}
+.fbtext{white-space:pre-wrap;font-weight:600}.fbrow.done .fbtext{opacity:.6;text-decoration:line-through}
 .check{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.check input{width:auto;margin:0}
 .warntext{color:#9a5b00}
 .seasonpick{display:flex;align-items:center;gap:6px;margin:0}.seasonpick select{width:auto;min-width:140px}
@@ -519,6 +523,56 @@ function reconcile(){if(S.past||!S.db||(!S.me.id&&!S.me.isOwner)||S.revealing||S
   const us=Object.keys(docs);if(!us.length)return;S.revealing=true;
   Promise.all(us.map(u=>write("reveals/"+u,docs[u]).then(()=>{S.reveals[u]=docs[u]}))).catch(()=>{}).finally(()=>{S.revealing=false;schedule()});}
 
+/* ---------- reviewer mode ---------- */
+// A reviewer sees the app exactly as the director does, but nothing they do is
+// saved: every save is stopped here (the server refuses them too) and the screen
+// goes back to what's stored. Only feedback/<their id>_… can be written.
+let reviewNote=0;
+function reviewBlocked(){if(Date.now()-reviewNote>2500){reviewNote=Date.now();toast("Reviewer mode: you can try anything, but changes aren't saved.");}
+  setTimeout(revertFromStore,50);return Promise.reject(Object.assign(new Error("Reviewer mode, so nothing is saved or sent"),{review:true}));}
+async function revertFromStore(){const g=async p=>{try{const s=await S.db.doc(p).get();return s.exists?s.data():null;}catch(e){return undefined;}};
+  const ev=await g("event/main");if(ev!==undefined)S._event=ev;const ad=await g("admin/state");if(ad!==undefined)S._admin=ad||{};
+  const l=await g("private/library");if(l)S.lib=l;
+  for(const id of Object.keys(S.archive||{})){const a=await g("archive/"+id);if(a)S.archive[id]=a;}
+  S.evModal=null;S.evDraft=null;S.seasonModal=null;S.seasonDraft=null;S.evAsk=null;schedule();}
+function enableReview(db){const orig=db.doc.bind(db);
+  db.doc=p=>{const d=orig(p);if(!String(p).startsWith("feedback/")){d.set=d.update=d.delete=()=>reviewBlocked();}return d;};
+  for(const k of ["sendInvites","signOutOthers","importDocs","backup"])LIF[k]=()=>reviewBlocked();
+  document.body.classList.add("reviewing");}
+// Where the person is in the app, saved with feedback so it's easy to find.
+function whereAmI(){const v=view(),parts=[{tracker:"Tracker",director:"Director"}[v]||v];
+  if(S.enterOpen)parts.push("Enter scores pop-up");
+  if(v==="director"){const t=S.dtab||"";parts.push({seasons:"Seasons",events:"Events",log:"Log",library:"Admin › Hitter Library",facilities:"Admin › Facility Library",feedback:"Admin › Feedback",backup:"Backup & Print",settings:"Event › Details",hitters:"Event › Hitters",flow:"Event › Event Flow",seeds:"Event › Seeds"}[t]||t||"Events");}
+  if(S.past)parts.push("viewing a past event");
+  return parts.filter(Boolean).join(" › ");}
+function feedbackButton(){if(!S.me.review&&!(S.me.isOwner&&S.fbOpen))return null;
+  return el("button",{class:"fbbtn",onclick:()=>{S.fbOpen=true;S.fbDraft={text:"",kind:"look",where:whereAmI()};schedule();}},"💬 Suggest a change");}
+function feedbackModal(){if(!S.fbOpen||!S.fbDraft)return null;const D3=S.fbDraft,close=()=>{S.fbOpen=false;S.fbDraft=null;schedule();};
+  const send=async()=>{const t=D3.text.trim();if(!t)return toast("Type what you'd like changed");
+    const id=S.me.id+"_"+Date.now().toString(36);const rec={text:t.slice(0,4000),kind:D3.kind,where:D3.where,device:innerWidth<600?"Phone":innerWidth<1000?"Tablet":"Computer",
+      by:S.me.id,name:S.profiles[S.me.id]?.name||"",at:Date.now(),status:"new",event:S._event?.name||""};
+    try{await write("feedback/"+id,rec);S.feedback=Object.assign({},S.feedback,{[id]:rec});close();toast("Thanks! Your suggestion was sent.");}catch(e){toast("Couldn't send: "+(e.message||"error"));}};
+  const kinds=[["look","Look & feel"],["works","How it works"],["bug","Something's broken"]];
+  return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
+    el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"fbh",style:"max-width:460px"},
+      el("h2",{id:"fbh",text:"Suggest a change"}),
+      el("p",{class:"muted small",style:"margin:0"},"On: ",el("strong",{text:D3.where})),
+      el("div",{class:"row",style:"flex-wrap:wrap;gap:6px"},...kinds.map(([k,l])=>el("button",{class:"chip"+(D3.kind===k?" on":""),"aria-pressed":D3.kind===k?"true":"false",onclick:()=>{D3.kind=k;schedule();}},l))),
+      el("label",{class:"f"},"What would you change?",el("textarea",{id:"fb_text",rows:5,placeholder:"e.g. Make the Submit button bigger on phones",value:D3.text,oninput:e=>D3.text=e.target.value})),
+      el("div",{class:"row",style:"justify-content:flex-end"},el("button",{class:"ghost",onclick:close},"Cancel"),el("button",{class:"primary",onclick:send},"Send"))));}
+function feedbackSection(){const list=Object.entries(S.feedback||{}).sort((a,b)=>(b[1].at||0)-(a[1].at||0)),open=list.filter(([,f])=>f.status!=="done");
+  const kindName={look:"Look & feel",works:"How it works",bug:"Something's broken"};
+  const setStatus=(id,status)=>{const f=Object.assign({},S.feedback[id],{status});S.feedback[id]=f;write("feedback/"+id,f).catch(()=>{});schedule();};
+  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Feedback"}),el("span",{class:"chip",text:`${open.length} open`})),
+    el("p",{class:"muted small",style:"margin:0"},S.me.review?"Suggestions you've sent. Tap “💬 Suggest a change” on any screen to send another.":"Suggestions from reviewers, with the screen they were on. Mark them done once handled."),
+    list.length?el("div",{class:"roster"},...list.map(([id,f])=>el("div",{class:"rrow fbrow"+(f.status==="done"?" done":"")},
+      el("div",{class:"rmain"},el("div",{class:"fbtext",text:f.text}),
+        el("div",{class:"rsub"},el("span",{class:"chip"+(f.kind==="bug"?" bad":""),text:kindName[f.kind]||"Idea"}),el("span",{text:f.where||""}),el("span",{text:f.device||""}),
+          el("span",{text:(f.name||pname(f.by))+" · "+tstr(f.at)}),f.status==="done"?el("span",{class:"ok",text:"✓ Done"}):null)),
+      S.me.review?null:el("div",{class:"racts"},f.status==="done"?el("button",{class:"pill",onclick:()=>setStatus(id,"new")},"Reopen"):el("button",{class:"pill",onclick:()=>setStatus(id,"done")},"Mark done"),
+        el("button",{class:"pill danger",onclick:()=>{delete S.feedback[id];S.db.doc("feedback/"+id).delete().catch(()=>{});schedule();}},"Delete")))))
+      :el("p",{class:"muted",style:"margin:0"},"No feedback yet."))];}
+
 /* ---------- director writes ---------- */
 async function saveEvent(mut,log){
   if(pastArc()){if(!S.pastEdit)return toast("Past events are read-only. Turn on Edit first.");
@@ -635,12 +689,15 @@ function render(){const app=document.getElementById("app");const a=document.acti
   if(S.evModal&&S.me.isOwner&&view()==="director"){const m=evModal();if(m)app.append(m);}
   if(S.seasonModal&&S.me.isOwner&&view()==="director"){const m=seasonModal();if(m)app.append(m);}
   if(S.warn)app.append(warnModal());
+  if(S.me.review){app.prepend(el("div",{class:"note reviewbar"},el("strong",{text:"Reviewer mode. "}),"Look around and try anything. Nothing you change is saved. Use “💬 Suggest a change” to send Stephanie ideas or fixes."));
+    app.append(feedbackButton());}
+  {const fm=feedbackModal();if(fm)app.append(fm);}
   const nb=netBanner();if(nb)app.prepend(nb);
   if(fid){const n=document.getElementById(fid);if(n&&n!==document.activeElement){n.focus({preventScroll:true});try{if(sel&&sel[0]!=null)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}
   if(S.focusId){const n=document.getElementById(S.focusId);if(n){n.focus();S.focusId=null;}}
   if(S.focusMatch&&view()==="director"){const n=document.getElementById("mc_"+S.focusMatch);if(n&&n.scrollIntoView&&!S.focusDone){S.focusDone=true;requestAnimationFrame(()=>n.scrollIntoView({block:"center",behavior:"smooth"}));
     setTimeout(()=>{S.focusMatch=null;S.focusDone=false;schedule();},4000);}}
-  if(S.me.isOwner)setTimeout(syncSeasons,0);if(S.me.isOwner&&!S.past){autoLink();syncSiteTZ();if(S.me.id&&EV()&&EV().ownerId!==S.me.id&&!S.settingOwner){S.settingOwner=true;saveEvent(e=>e.ownerId=S.me.id).finally(()=>{S.settingOwner=false;});}}
+  if(S.me.isOwner&&!S.me.review)setTimeout(syncSeasons,0);if(S.me.isOwner&&!S.me.review&&!S.past){autoLink();syncSiteTZ();if(S.me.id&&EV()&&EV().ownerId!==S.me.id&&!S.settingOwner){S.settingOwner=true;saveEvent(e=>e.ownerId=S.me.id).finally(()=>{S.settingOwner=false;});}}
   reconcile();refreshProfiles();requestAnimationFrame(drawBracketLines);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawBracketLines);}
 function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signedIn&&!S.spectate;const ev=gated?null:EV();document.getElementById("hdrName").textContent=ev?.name||"Hit The Grid";
   document.getElementById("hdrSub").textContent=ev?[ev.date?new Date(ev.date+"T12:00").toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"",evTime(ev,{local:true}),phaseName(ev.phase)].filter(Boolean).join(" · "):"Long drive · Live scoring";
@@ -940,7 +997,7 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
     el("div",{class:"row"},el("button",{class:"primary",onclick:()=>saveEvent(()=>{},"Created the event")},"Create event"))));out.push(importCard());out.push(testerSection());return out;}
   const ev=EV(),live=!!ev&&(ev.phase==="match"||ev.phase==="final")&&!!ev.seeding;
   const subs=setup?[["settings","Details"],["hitters","Hitters"]]:[["settings","Details"],["hitters","Hitters"],["flow","Event Flow"],["seeds","Seeds"]],
-    tops=[["seasons","Seasons"],["events","Events"],["log","Log"],["admin","Admin"],["backup","Backup & Print"]],adminSubs=[["library","Hitter Library"],["facilities","Facility Library"]];
+    tops=[["seasons","Seasons"],["events","Events"],["log","Log"],["admin","Admin"],["backup","Backup & Print"]],adminSubs=[["library","Hitter Library"],["facilities","Facility Library"],["feedback",(n=>"Feedback"+(n?` (${n})`:""))(Object.values(S.feedback||{}).filter(f=>f.status!=="done").length)]];
   // An event's own screens (Details, Hitters, Event Flow, Seeds) open from Events → Manage / Set up.
   // While an event is running, the Director view opens straight onto Event Flow.
   const known=[...subs,...adminSubs,["seasons"],["events"],["log"],["backup"]];
@@ -966,6 +1023,7 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
   if(t==="facilities")out.push(...facilitySection());
   if(t==="backup")out.push(...backupSection());
   if(t==="events")out.push(...eventsSection());
+  if(t==="feedback")out.push(...feedbackSection());
   if(t==="seasons")out.push(el("h2",{style:"margin:0 0 12px",text:"Seasons"}),seasonsCard());
   if(S.modal&&S.modal.startsWith("perm:"))out.push(permModal(S.modal.slice(5)));
   else if(S.modal&&S.modal.startsWith("arch:")&&libH(S.modal.slice(5)))out.push(archiveModal(S.modal.slice(5)));
@@ -1463,7 +1521,7 @@ function codePrefix(d){const x=new Date((d||new Date().toISOString().slice(0,10)
 function makeCode(ev){const pre=codePrefix(ev.date);const used=(S.lib?.usedCodes||[]).filter(c=>c!==ev.code);let n=1;while(used.includes(pre+"-"+n))n++;return pre+"-"+n;}
 // Director only: give the event a code, and keep it in step with the date until round robin starts.
 const codeStale=ev=>!ev.code||!/^[A-Z][a-z]{2}\d{1,2}-\d{4}-\d+$/.test(ev.code)||(ev.phase==="setup"&&!ev.code.startsWith(codePrefix(ev.date)+"-"));
-function ensureCode(){if(S.past||S.importing)return;const ev=EV();if(!S.me.isOwner||!ev||!S.libLoaded||!S.lib||S.codeBusy)return;
+function ensureCode(){if(S.past||S.importing||S.me.review)return;const ev=EV();if(!S.me.isOwner||!ev||!S.libLoaded||!S.lib||S.codeBusy)return;
   if(!codeStale(ev))return;
   const code=makeCode(ev),old=ev.code;S.codeBusy=true;
   Promise.all([saveEvent(e=>{e.code=code;}),saveLib(l=>{l.usedCodes=(l.usedCodes||[]).filter(c=>c!==old).concat(code);})]).finally(()=>{S.codeBusy=false;});}
@@ -1749,7 +1807,7 @@ function pastOpenPref(v){try{if(v!==undefined)localStorage.setItem("htg_past_ope
 // Pop-ups: add a new event, or edit an event's details.
 function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModal=null;S.evDraft=null;schedule();};
   const isNew=M.kind==="new",src=isNew?null:(M.id?S.archive?.[M.id]?.event:S._event);if(!isNew&&!src){S.evModal=null;return null;}
-  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:new Date().toISOString().slice(0,10),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||""}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||""});
+  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:todayStr(),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||""}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||""});
   const f=(k,label,type)=>el("label",{class:"f"},label,el("input",{id:"em_"+k,type:type||"text",value:D[k]||"",oninput:e=>D[k]=e.target.value,onchange:()=>{if(k==="date"||k==="time")schedule();}}));
   const save=async()=>{if(S.evBusy)return;const season=seasonOfEvent({date:D.date});
     const patch={name:D.name.trim(),date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim()};
@@ -1906,12 +1964,13 @@ render();
     try{history.replaceState(null,"",location.pathname+"#tracker");}catch(e){}}
   window.addEventListener("htg-status",()=>schedule());
   window.addEventListener("htg-code-invalid",e=>{if(S.me.id)return;S.spectate=false;S.role="spectator";S.codeErr="That event code isn't active any more. Ask the director for the current one.";S.codeEntry=null;schedule();});
-  if(user){try{const me=await user.me();S.me={id:me.id,isOwner:!!me.isOwner};}catch(e){}
+  if(user){try{const me=await user.me();S.me={id:me.id,isOwner:!!me.isOwner||!!me.isReviewer,review:!!me.isReviewer};}catch(e){}
+    if(S.me.review)enableReview(db);
     try{const full=await LIF.me();if(full&&!full.name)S.needName=true;}catch(e){}
     if(!S.me.id&&LIF.getCode())S.spectate=true;
     if(S.invited&&S.me.id&&!S.me.isOwner){LIF.role("hitter");write("joins/"+S.me.id,{at:Date.now(),via:"invite"}).then(()=>{S.joins[S.me.id]=S.joins[S.me.id]||{at:Date.now()};schedule();}).catch(()=>{});}
     S.authReady=true;schedule();
-    if(!S.me.isOwner){try{S.me.isOwner=!!(await user.isOwner());}catch(e){}}
+    if(!S.me.isOwner&&!S.me.review){try{S.me.isOwner=!!(await user.isOwner());}catch(e){}}
     if(!S.me.id){let tries=0;const retry=async()=>{let id=null;try{id=await user.id();}catch(e){}
         if(id){S.me.id=id;schedule();}else if(++tries<6)setTimeout(retry,2500);};
       setTimeout(retry,1500);document.addEventListener("visibilitychange",()=>{if(!S.me.id&&!document.hidden){tries=0;retry();}});}}
@@ -1924,6 +1983,7 @@ render();
   db.doc("private/library").onSnapshot(s=>{setTimeout(ensureCode,0);S.lib=s.exists?s.data():(S.me.isOwner?{hitters:{}}:null);S.libLoaded=!s.metadata.fromCache||s.exists;schedule();},()=>{});
   for(const col of ["joins","rr","commits","reveals"])db.collection(col).onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S[col]=o;schedule();},err);
   db.collection("archive").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.archive=o;S.archLoaded=true;schedule();},()=>{});
+  if(S.me.isOwner)db.collection("feedback").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.feedback=o;schedule();},()=>{});
   db.collection("vault").onSnapshot(q=>{const o={};q.docs.forEach(d=>o[d.id]=d.data());S.vault=o;schedule();},err);
   schedule();})();
 })();

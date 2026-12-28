@@ -263,7 +263,7 @@
       return me;
     });
   const user = {
-    me: async () => { await mePromise; return me ? { id: me.id, isOwner: !!me.isOwner } : { id: null, isOwner: false }; },
+    me: async () => { await mePromise; return me ? { id: me.id, isOwner: !!me.isOwner, isReviewer: !!me.isReviewer } : { id: null, isOwner: false }; },
     isOwner: async () => { await mePromise; return !!(me && me.isOwner); },
     id: async () => { await mePromise; return me ? me.id : null; },
     profiles: (ids) => api("/api/profiles", { method: "POST", body: JSON.stringify({ ids: [].concat(ids) }) }),
