@@ -24,6 +24,7 @@
   --accent:#4cc38a; --accent-ink:#06170e; --accent-soft:#173326; --mark:#f0bf4c; --mark-soft:#33290f;
   --bad:#ff8a80; --bad-soft:#3a1714; --band:#0a110d; --band-ink:#e4ece6; color-scheme:dark}
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--band)}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -57,6 +58,8 @@ button.danger{color:var(--bad);border-color:var(--bad)}
 button.ghost{background:transparent}
 button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (hover:none),(pointer:coarse){input,select,textarea{font-size:16px!important}}
+input[type=date],input[type=time]{min-height:38px}input::-webkit-date-and-time-value{text-align:left}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
 input.yds{font-family:var(--f-mono);width:7.5em;font-size:16px}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
@@ -70,7 +73,7 @@ td.num,th.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:ta
 tr:last-child td{border-bottom:0}
 td.long{font-weight:700;color:var(--accent)}
 .nmlink{cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-.nmlink:hover{text-decoration-color:var(--accent)}
+@media (hover:hover){.nmlink:hover{text-decoration-color:var(--accent)}}
 td.pencell,th.pencell{width:40px;padding:4px 8px 4px 0;text-align:right}
 .penbtn{background:none;border:0;padding:4px;border-radius:8px}
 .penbtn .pen{margin:0;width:28px;height:28px}
@@ -199,7 +202,7 @@ html:has(.modal-back),body:has(.modal-back){overflow:hidden}
 .rrow.out .rmain{opacity:.5}
 .rname{background:none;border:0;padding:0;text-align:left;font-weight:600;font-size:14px;display:flex;align-items:center;min-width:0;max-width:100%;cursor:pointer;color:var(--ink)}
 .rname span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rname:hover span:last-child{text-decoration:underline}
+@media (hover:hover){.rname:hover span:last-child{text-decoration:underline}}
 .rsub{display:flex;flex-wrap:wrap;column-gap:0;font-size:11.5px;color:var(--muted);min-width:0}
 .rsub>span+span::before{content:"·";margin:0 6px;color:var(--muted);font-weight:400}
 .rsub .rem{max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -207,7 +210,7 @@ html:has(.modal-back),body:has(.modal-back){overflow:hidden}
 .racts{display:flex;gap:6px;align-items:center;flex:none}
 .pill{border-radius:999px;padding:3px 11px;font-size:12px}
 .pill.danger{color:var(--bad);border-color:var(--line)}
-.pill.danger:hover{border-color:var(--bad)}
+@media (hover:hover){.pill.danger:hover{border-color:var(--bad)}}
 button.solidbtn{background:var(--bad);color:var(--bg);border-color:var(--bad)}
 .pill:disabled,.locked{opacity:.42}
 .locked{cursor:not-allowed}
@@ -239,7 +242,7 @@ button.solidbtn{background:var(--bad);color:var(--bg);border-color:var(--bad)}
 .li.focus{background:var(--mark-soft);border-radius:8px;padding-left:8px;padding-right:8px;outline:2px solid var(--mark)}
 .subnav{display:flex;flex-wrap:wrap;gap:8px}
 .subnav button{border-radius:999px;padding:8px 16px;background:var(--panel);border:1px solid var(--line);color:var(--ink);white-space:nowrap}
-.subnav button:hover{border-color:var(--accent)}
+@media (hover:hover){.subnav button:hover{border-color:var(--accent)}}
 .subnav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
 .cols>*{min-width:0}
@@ -375,8 +378,12 @@ const queues={};
 function write(path,data){const p=(queues[path]||Promise.resolve()).then(()=>S.db.doc(path).set(data));queues[path]=p.catch(()=>{});return p;}
 
 /* ---------- defaults ---------- */
+// A date as YYYY-MM-DD in local time. (Browsers don't all format "en-CA" the same way.)
+// The same, for the calendar day in another time zone.
+function ymdIn(d,tz){try{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`;}catch(e){return ymd(d);}}
+function ymd(d){d=d instanceof Date?d:new Date(d);const z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());}
 function defaultEvent(){const d=new Date();return{
-  name:"Satellite League Event",date:d.toLocaleDateString("en-CA"),rrSets:3,balls:6,mpBalls:6,
+  name:"Satellite League Event",date:ymd(d),rrSets:3,balls:6,mpBalls:6,
   divisions:[{id:"d1",name:"Champions",size:10,fill:"playin"},{id:"d2",name:"Competitors",size:8,fill:"playin"},{id:"d3",name:"Contender",size:0,fill:"playin"}],
   hitters:[],assign:{},phase:"setup",seeding:null,rehits:{}};}
 const EV=()=>S.event;
@@ -1518,7 +1525,7 @@ function codeBox(){const C=S.codeEntry=S.codeEntry||{code:"",err:S.codeErr||"",b
 
 /* ---------- director: spectator code card ---------- */
 // Spectator codes follow the event date: Nov10-2026-1, then -2 for a second event that day.
-function codePrefix(d){const x=new Date((d||new Date().toLocaleDateString("en-CA"))+"T12:00");return x.toLocaleString("en-US",{month:"short"})+x.getDate()+"-"+x.getFullYear();}
+function codePrefix(d){const x=new Date((d||ymd(new Date()))+"T12:00");return x.toLocaleString("en-US",{month:"short"})+x.getDate()+"-"+x.getFullYear();}
 function makeCode(ev){const pre=codePrefix(ev.date);const used=(S.lib?.usedCodes||[]).filter(c=>c!==ev.code);let n=1;while(used.includes(pre+"-"+n))n++;return pre+"-"+n;}
 // Director only: give the event a code, and keep it in step with the date until round robin starts.
 const codeStale=ev=>!ev.code||!/^[A-Z][a-z]{2}\d{1,2}-\d{4}-\d+$/.test(ev.code)||(ev.phase==="setup"&&!ev.code.startsWith(codePrefix(ev.date)+"-"));
@@ -1677,7 +1684,7 @@ function pastView(id,a){const ev=a.event;
 // The season name is copied onto each event so hitters' phones (which can't
 // read the private library) can filter Past events by season too.
 const NOSEASON="__none",ALLSEASONS="__all";
-const todayStr=()=>new Date().toLocaleDateString("en-CA");
+const todayStr=()=>ymd(new Date());
 function seasonList(){return(S.lib?.seasons||[]).map(x=>typeof x==="string"?{id:"s_"+x,name:x,start:"",end:""}:x).filter(x=>x&&x.name)
   .sort((a,b)=>(b.start||"0").localeCompare(a.start||"0")||a.name.localeCompare(b.name));}
 const seasonForDate=d=>d?seasonList().find(x=>x.start&&x.end&&x.start<=d&&d<=x.end)||null:null;
@@ -1734,7 +1741,7 @@ function seasonsCard(){const list=seasonList(),evs=[S._event,...Object.values(S.
 function seasonModal(){const M=S.seasonModal;if(!M)return null;const x=M.id?seasonList().find(y=>y.id===M.id):null;
   const close=()=>{S.seasonModal=null;S.seasonDraft=null;schedule();};
   const last=seasonList().filter(y=>y.end).map(y=>y.end).sort().pop();
-  const nextStart=last?new Date(new Date(last+"T12:00").getTime()+864e5).toLocaleDateString("en-CA"):`${new Date().getFullYear()}-01-01`;
+  const nextStart=last?ymd(new Date(new Date(last+"T12:00").getTime()+864e5)):`${new Date().getFullYear()}-01-01`;
   const D=S.seasonDraft=S.seasonDraft||(x?{name:x.name,start:x.start||"",end:x.end||""}:{name:`${nextStart.slice(0,4)} Season`,start:nextStart,end:`${nextStart.slice(0,4)}-12-31`});
   const f=(k,label,type)=>el("label",{class:"f"},label,el("input",{id:"sm_"+k,type:type||"text",value:D[k]||"",oninput:e=>D[k]=e.target.value,onchange:()=>schedule()}));
   const others=seasonList().filter(y=>!x||y.id!==x.id);
@@ -1893,7 +1900,7 @@ const tzLabel=tz=>(COMMON_TZ.find(x=>x[0]===tz)||[])[1]||tz.replace(/_/g," ");
 function evTime(ev,o={}){if(!ev||!ev.time)return"";const t=timeText(ev.time);if(!ev.tz)return t;const ms=startMs(ev);if(ms==null)return t;
   let out=t+" "+tzAbbr(ev.tz,ms);
   const vz=o.local?(o.tz||viewerTZ()):"";
-  if(vz&&vz!==ev.tz&&tzOffset(vz,ms)!==tzOffset(ev.tz,ms)){const lt=new Date(ms);const sameDay=lt.toLocaleDateString("en-CA",{timeZone:vz})===ev.date;
+  if(vz&&vz!==ev.tz&&tzOffset(vz,ms)!==tzOffset(ev.tz,ms)){const lt=new Date(ms);const sameDay=ymdIn(lt,vz)===ev.date;
     out+=` (${lt.toLocaleTimeString([], {timeZone:vz,hour:"numeric",minute:"2-digit"})}${sameDay?"":" "+lt.toLocaleDateString([], {timeZone:vz,weekday:"short"})} ${tzAbbr(vz,ms)})`;}
   return out;}
 
@@ -1915,7 +1922,7 @@ function facilityTimes(ev){const ms=startMs(ev);if(ms==null)return[];let z=ev.si
   const groups=new Map();for(const s of use){const k=z[s];if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s.split(" - ").pop());}
   const evDay=ev.date;
   return [...groups].map(([zone,names])=>{const d=new Date(ms);const t=d.toLocaleTimeString([], {timeZone:zone,hour:"numeric",minute:"2-digit"});
-    const day=d.toLocaleDateString("en-CA",{timeZone:zone});return `${names.join(", ")} ${t} ${tzAbbr(zone,ms)}${day!==evDay?" "+d.toLocaleDateString([], {timeZone:zone,weekday:"short"}):""}`;})
+    const day=ymdIn(d,zone);return `${names.join(", ")} ${t} ${tzAbbr(zone,ms)}${day!==evDay?" "+d.toLocaleDateString([], {timeZone:zone,weekday:"short"}):""}`;})
     .sort();}
 function facilityTimesNote(ev){const t=facilityTimes(ev);if(!t.length)return null;return el("p",{class:"muted small",style:"margin:0"},el("strong",{text:"At each facility: "}),t.join(" · "));}
 function tzSelect(id,value,onchange){const all=(()=>{try{return Intl.supportedValuesOf("timeZone");}catch(e){return[];}})();const common=new Set(COMMON_TZ.map(x=>x[0]));
