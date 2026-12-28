@@ -1018,6 +1018,8 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
   if(inAdmin)S.lastAdmin=t;
   const go=k=>{if(setup)leavePast();S.dtab=k==="admin"?(S.lastAdmin||"library"):k;S.confirm=null;schedule();};
   out.push(el("div",{class:"subnav",role:"tablist","aria-label":"Director sections"},tops.map(([k,l])=>el("button",{role:"tab","aria-selected":(k==="admin"?inAdmin:k==="events"?(t==="events"||inEv):t===k)?"true":"false",onclick:()=>go(k)},l))));
+  if(S.inviteErr)out.push(el("div",{class:"note bad",role:"alert"},el("strong",{text:"Invites weren't sent. "}),S.inviteErr.msg.replace(/^Invites not sent: /,""),
+    " You can resend from Manage → Hitters.",el("button",{class:"ghost",style:"margin-left:8px",onclick:()=>{S.inviteErr=null;schedule();}},"Dismiss")));
   if(inEv&&ev&&!setup)out.push(el("div",{class:"note pastbar evbar"},el("span",{class:"grow"},el("span",{class:"chip stat live",text:"Live"})," ",el("strong",{text:ev.name||"Event"}),` · ${dateText(ev.date)} · ${phaseName(ev.phase)}`),
     el("button",{onclick:()=>{S.dtab="events";schedule();window.scrollTo(0,0);}},"← Events")));
   if(inAdmin)out.push(el("div",{class:"subtabs",role:"tablist","aria-label":"Admin sections"},adminSubs.map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.dtab=k;schedule();}},l))));
@@ -1119,8 +1121,9 @@ async function sendInvites(people,quiet){const ev=S._event;people=people.filter(
     const now=Date.now(),hids=people.filter(x=>x.hid).map(x=>x.hid),sc=people.filter(x=>x.role==="scorekeeper");
     if(hids.length)await saveEvent(e=>{e.invitedAt=e.invitedAt||{};hids.forEach(h=>e.invitedAt[h]=now);},`Emailed invites: ${people.map(x=>x.name||x.email).join(", ")}`);
     if(sc.length)await saveLib(l=>{l.scorerInvites=l.scorerInvites||{};sc.forEach(x=>{if(l.scorerInvites[x.email])l.scorerInvites[x.email].at=now;});},hids.length?null:`Emailed scorekeeper invites: ${sc.map(x=>x.name||x.email).join(", ")}`);
-    if(!quiet)toast(`Invite${people.length===1?"":"s"} emailed to ${people.length===1?(people[0].name||people[0].email):people.length+" people"}`);return people.length;}
-  catch(e){toast(e.network?"You're offline. Invites need a connection.":"Invites not sent: "+(e.message||"error"));return 0;}}
+    S.inviteErr=null;if(!quiet)toast(`Invite${people.length===1?"":"s"} emailed to ${people.length===1?(people[0].name||people[0].email):people.length+" people"}`);return people.length;}
+  catch(e){const msg=e.network?"You're offline, so the invites weren't sent. Send them again once you're connected.":"Invites not sent: "+(e.message||"error");
+    toast(msg);if(!e.review){S.inviteErr={msg,at:Date.now()};schedule();}return 0;}}
 const hitterInvite=id=>{const L=libH(id)||hitter(id),em=emailOf(id);return em?{hid:id,email:em,name:L?.name||"",role:"hitter",site:(hitter(id)||L)?.site||""}:null;};
 // Roster hitters who could get an invite: active, with an email, not linked to a login yet.
 const invitable=()=>(S._event?.hitters||[]).filter(h=>h.status!=="withdrawn"&&emailOf(h.id)&&!linkedTo(h.id).length).map(h=>h.id);
@@ -1181,10 +1184,10 @@ function rosterSection(){const ev=EV(),act=ev.hitters.filter(h=>h.status!=="with
     evFacilities().length>1?el("div",{class:"subnav",style:"gap:6px"},[["","All"]].concat(evFacilities().map(l=>[l,l])).map(([v,l])=>el("button",{"aria-selected":f===v?"true":"false",style:"padding:5px 12px;font-size:12px",onclick:()=>{S.rosterLoc=v;schedule();}},l+(v?` (${hittersAt(v).length})`:"")))):null,
     rosterLocked()?el("div",{class:"note small"},"Roster is locked for match play, so Withdraw and Delete are off. To move a match along, use Match control in Event Flow."):null,
     el("div",{class:"roster"},libRows(ids,{empty:"No hitters in this event yet. Tap Add Hitters to pick from your library.",
-      sub:id=>{const lk=linkedTo(id).length,ah=Object.keys(aheadOf(id)).length,iv=(ev.invitedAt||{})[id];return[el("span",{class:lk?"ok":"",text:lk?"✓ Login linked":iv?"Invited "+tstr(iv):"No login"}),ah?el("span",{text:ah+" MP set"+(ah>1?"s":"")+" banked"}):null];},
+      sub:id=>{const lk=linkedTo(id).length,ah=Object.keys(aheadOf(id)).length,iv=(ev.invitedAt||{})[id];return[el("span",{class:lk?"ok":"",text:lk?"✓ Login linked":iv?"Invited "+tstr(iv):"No login"}),lk&&iv?el("span",{text:"Invited "+tstr(iv)}):null,ah?el("span",{text:ah+" MP set"+(ah>1?"s":"")+" banked"}):null];},
       btns:id=>{const eh=hitter(id),wd=eh.status==="withdrawn",lk=rosterLocked(),tip=lk?LOCKMSG:null;
-        const iv=(ev.invitedAt||{})[id],canInv=canInviteNow()&&!wd&&emailOf(id)&&!linkedTo(id).length;
-        return[wd?el("span",{class:"chip bad",text:"Withdrawn"}):null,canInv?el("button",{class:"pill",onclick:()=>sendInvites([hitterInvite(id)])},iv?"Resend invite":"Invite"):null,el("button",{class:"pill",onclick:()=>openHitter(id)},"Edit"),
+        const iv=(ev.invitedAt||{})[id],canInv=canInviteNow()&&!wd&&emailOf(id);
+        return[wd?el("span",{class:"chip bad",text:"Withdrawn"}):null,canInv?el("button",{class:"pill",onclick:()=>sendInvites([hitterInvite(id)])},iv?"Resend invite":"Send invite"):null,el("button",{class:"pill",onclick:()=>openHitter(id)},"Edit"),
           wd?el("button",{class:"pill",lockReason:tip,onclick:()=>saveEvent(e=>e.hitters.find(x=>x.id===id).status="active","Reinstated "+eh.name)},"Reinstate")
           :el("button",{class:"pill",lockReason:tip,onclick:()=>saveEvent(e=>e.hitters.find(x=>x.id===id).status="withdrawn","Withdrew "+eh.name)},"Withdraw"),
           el("button",{class:"pill danger",lockReason:lk?LOCKMSG:null,onclick:()=>{S.modal="del:"+id;schedule();}},"Delete")];}})));}
@@ -1869,7 +1872,7 @@ async function goLive(id,a){const cur=S._event,k=await stashLive();
   try{await LIF.signOutOthers();}catch(e){}
   leavePast();let sent=0;
   if(liveInviteOpt(a)&&S.invLive){S._event=a.event;sent=await sendInvites((a.event.hitters||[]).filter(h=>h.status!=="withdrawn").map(h=>hitterInvite(h.id)).filter(Boolean),true);}
-  toast(`“${a.event.name}” is live.`+(sent?` Invites emailed to ${sent}.`:" Everyone else signs in fresh."));}
+  if(!S.inviteErr)toast(`“${a.event.name}” is live.`+(sent?` Invites emailed to ${sent}.`:" Everyone else signs in fresh."));}
 async function takeOffline(){const cur=S._event;if(!cur)return;await stashLive();
   const ad=Object.assign(clone(S._admin||{}),{rr:{},mpWinner:{},mpVal:{},undo:[]});
   ad.log=[{at:Date.now(),ev:"",t:`Took “${cur.name}” offline. No event is live.`}].concat(ad.log||[]);
