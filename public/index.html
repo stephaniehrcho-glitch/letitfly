@@ -142,7 +142,8 @@ svg.blines path{fill:none;stroke:var(--muted);stroke-width:1;opacity:.7}
 .esub{font-size:12px;color:var(--muted)}
 .ecta{flex:none;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700}
 .echev{flex:none;color:var(--muted);font-size:22px;line-height:1}
-.sheet{max-height:min(88vh,760px);overflow:auto;padding:14px 16px 18px}
+.sheet{max-height:min(88vh,760px);max-height:min(86dvh,760px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 18px}
+html:has(.modal-back),body:has(.modal-back){overflow:hidden}
 .sheethead{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-14px;background:var(--panel);padding:2px 0 8px;z-index:1}
 .sheet .hcard{border:0;padding:0;background:transparent;gap:10px}
 .sheet .hcard>.sechead:first-child{display:none}
@@ -890,7 +891,7 @@ function enterPopup(){const mine=myHitters(),signedIn=!!S.me.id&&!S.needName;
   return el("div",{class:"modal-back sheet-back",onclick:e=>{if(e.target===e.currentTarget)closeEnter()}},
     el("div",{class:"modal sheet panel",role:"dialog","aria-modal":"true","aria-label":"Enter scores"},
       el("div",{class:"sheethead"},el("h2",{text:"Enter scores"}),el("button",{class:"ghost","aria-label":"Close",onclick:closeEnter},"Done")),
-      ...vEnter()));}
+      ...vEnter(),el("button",{class:"ghost",style:"align-self:stretch;margin-top:6px",onclick:closeEnter},"Done")));}
 function confirmBox(text,onyes){return el("div",{class:"confirm"},el("div",{},text),el("div",{class:"row"},
   el("button",{class:"primary",disabled:S.busy,onclick:onyes},"Confirm"),el("button",{class:"ghost",onclick:()=>{S.confirm=null;schedule()}},"Cancel")));}
 function hitterEntry(h){const ev=EV(),card=el("section",{class:"panel hcard"},el("div",{class:"sechead"},el("h3",{},flc(h.country),h.name),
