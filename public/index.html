@@ -573,7 +573,13 @@ function feedbackModal(){if(!S.fbOpen||!S.fbDraft)return null;const D3=S.fbDraft
 function feedbackSection(){const list=Object.entries(S.feedback||{}).sort((a,b)=>(b[1].at||0)-(a[1].at||0)),open=list.filter(([,f])=>f.status!=="done");
   const kindName={look:"Look & feel",works:"How it works",bug:"Something's broken"};
   const setStatus=(id,status)=>{const f=Object.assign({},S.feedback[id],{status});S.feedback[id]=f;write("feedback/"+id,f).catch(()=>{});schedule();};
-  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Feedback"}),el("span",{class:"chip",text:`${open.length} open`})),
+  // Open suggestions as plain text, ready to paste into a chat with an AI agent.
+  const asText=()=>`# Hit The Grid feedback (${open.length} open, ${new Date().toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"})})\n\n`+
+    open.map(([id,f],i)=>`${i+1}. [${kindName[f.kind]||"Idea"}] ${f.text}\n   Screen: ${f.where||"?"} · ${f.device||"?"} · from ${f.name||pname(f.by)} on ${tstr(f.at)}${f.event?" · event: "+f.event:""}\n   id: ${id}`).join("\n\n");
+  const copyAll=async()=>{const t=asText();try{await navigator.clipboard.writeText(t);toast(`Copied ${open.length} suggestion${open.length===1?"":"s"}. Paste them into your agent's chat.`);}catch(e){dlText(t);}};
+  const dlText=t=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/markdown"}));a.download="hitthegrid-feedback.md";document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);};
+  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Feedback"}),el("div",{class:"row"},el("span",{class:"chip",text:`${open.length} open`}),
+      !S.me.review&&open.length?el("button",{onclick:copyAll},"Copy for your agent"):null,!S.me.review&&open.length?el("button",{class:"ghost",onclick:()=>dlText(asText())},"Download"):null)),
     el("p",{class:"muted small",style:"margin:0"},S.me.review?"Suggestions you've sent. Tap “💬 Suggest a change” on any screen to send another.":"Suggestions from reviewers, with the screen they were on. Mark them done once handled."),
     list.length?el("div",{class:"roster"},...list.map(([id,f])=>el("div",{class:"rrow fbrow"+(f.status==="done"?" done":"")},
       el("div",{class:"rmain"},el("div",{class:"fbtext",text:f.text}),
