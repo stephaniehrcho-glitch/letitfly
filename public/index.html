@@ -375,7 +375,7 @@ function write(path,data){const p=(queues[path]||Promise.resolve()).then(()=>S.d
 
 /* ---------- defaults ---------- */
 function defaultEvent(){const d=new Date();return{
-  name:"Satellite League Event",date:d.toISOString().slice(0,10),rrSets:3,balls:6,mpBalls:6,
+  name:"Satellite League Event",date:d.toLocaleDateString("en-CA"),rrSets:3,balls:6,mpBalls:6,
   divisions:[{id:"d1",name:"Champions",size:10,fill:"playin"},{id:"d2",name:"Competitors",size:8,fill:"playin"},{id:"d3",name:"Contender",size:0,fill:"playin"}],
   hitters:[],assign:{},phase:"setup",seeding:null,rehits:{}};}
 const EV=()=>S.event;
@@ -1517,7 +1517,7 @@ function codeBox(){const C=S.codeEntry=S.codeEntry||{code:"",err:S.codeErr||"",b
 
 /* ---------- director: spectator code card ---------- */
 // Spectator codes follow the event date: Nov10-2026-1, then -2 for a second event that day.
-function codePrefix(d){const x=new Date((d||new Date().toISOString().slice(0,10))+"T12:00");return x.toLocaleString("en-US",{month:"short"})+x.getDate()+"-"+x.getFullYear();}
+function codePrefix(d){const x=new Date((d||new Date().toLocaleDateString("en-CA"))+"T12:00");return x.toLocaleString("en-US",{month:"short"})+x.getDate()+"-"+x.getFullYear();}
 function makeCode(ev){const pre=codePrefix(ev.date);const used=(S.lib?.usedCodes||[]).filter(c=>c!==ev.code);let n=1;while(used.includes(pre+"-"+n))n++;return pre+"-"+n;}
 // Director only: give the event a code, and keep it in step with the date until round robin starts.
 const codeStale=ev=>!ev.code||!/^[A-Z][a-z]{2}\d{1,2}-\d{4}-\d+$/.test(ev.code)||(ev.phase==="setup"&&!ev.code.startsWith(codePrefix(ev.date)+"-"));
