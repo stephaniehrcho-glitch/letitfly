@@ -99,7 +99,13 @@ function isReviewerEmail(env, email) {
   const list = String(env.REVIEWER_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
   return list.includes(String(email || "").toLowerCase()) && !isOwnerEmail(env, email);
 }
-const publicMe = (u, env) => ({ id: u.id, email: u.email, name: u.name, isOwner: isOwnerEmail(env, u.email), isReviewer: isReviewerEmail(env, u.email) });
+// Testers are ordinary users (hitters, scorekeepers) who can also send feedback.
+function isTesterEmail(env, email) {
+  const list = String(env.TESTER_EMAILS || "").toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  return list.includes(String(email || "").toLowerCase());
+}
+const publicMe = (u, env) => ({ id: u.id, email: u.email, name: u.name, isOwner: isOwnerEmail(env, u.email), isReviewer: isReviewerEmail(env, u.email),
+  canFeedback: isReviewerEmail(env, u.email) || isTesterEmail(env, u.email) });
 const normEmail = (e) => String(e || "").trim().toLowerCase();
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 200;
 
@@ -290,6 +296,7 @@ function canWrite(path, me, env) {
   if (isOwnerEmail(env, me.email)) return true;
   const parts = path.split("/");
   if (isReviewerEmail(env, me.email)) return parts[0] === FEEDBACK && String(parts[1] || "").startsWith(me.id + "_");
+  if (parts[0] === FEEDBACK) return isTesterEmail(env, me.email) && String(parts[1] || "").startsWith(me.id + "_");
   return parts.length === 2 && SELF_WRITE.has(parts[0]) && parts[1] === me.id;
 }
 const validPath = (p) => typeof p === "string" && /^[A-Za-z0-9_-]{1,40}\/[A-Za-z0-9_.:~#-]{1,120}$/.test(p);

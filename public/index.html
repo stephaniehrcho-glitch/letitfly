@@ -301,7 +301,9 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .invline{border-top:1px solid var(--line);padding-top:10px}
 .backlink{align-self:flex-start;padding:4px 0;border:0;background:none;color:var(--accent);font-weight:600}
 .fbbtn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:40;border-radius:999px;padding:11px 16px;font-weight:700;background:var(--accent);color:#fff;border:0;box-shadow:0 4px 16px rgba(0,0,0,.25)}
-body.reviewing main{padding-bottom:80px}
+body.reviewing main,body.testing main{padding-bottom:80px}
+body:has(.modal-back) .fbbtn{display:none}
+.fblink{align-self:center;border:0;background:none;color:var(--accent);font-weight:600;margin-top:4px}
 .reviewbar{border-left:4px solid var(--accent)}
 .fbtext{white-space:pre-wrap;font-weight:600}.fbrow.done .fbtext{opacity:.6;text-decoration:line-through}
 .check{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.check input{width:auto;margin:0}
@@ -553,7 +555,7 @@ function whereAmI(){const v=view(),parts=[{tracker:"Tracker",director:"Director"
   if(v==="director"){const t=S.dtab||"";parts.push({seasons:"Seasons",events:"Events",log:"Log",library:"Admin › Hitter Library",facilities:"Admin › Facility Library",feedback:"Admin › Feedback",backup:"Backup & Print",settings:"Event › Details",hitters:"Event › Hitters",flow:"Event › Event Flow",seeds:"Event › Seeds"}[t]||t||"Events");}
   if(S.past)parts.push("viewing a past event");
   return parts.filter(Boolean).join(" › ");}
-function feedbackButton(){if(!S.me.review&&!(S.me.isOwner&&S.fbOpen))return null;
+function feedbackButton(){if(!S.me.review&&!S.me.feedback)return null;
   return el("button",{class:"fbbtn",onclick:()=>{S.fbOpen=true;S.fbDraft={text:"",kind:"look",where:whereAmI()};schedule();}},"💬 Suggest a change");}
 function feedbackModal(){if(!S.fbOpen||!S.fbDraft)return null;const D3=S.fbDraft,close=()=>{S.fbOpen=false;S.fbDraft=null;schedule();};
   const send=async()=>{const t=D3.text.trim();if(!t)return toast("Type what you'd like changed");
@@ -699,6 +701,7 @@ function render(){const app=document.getElementById("app");const a=document.acti
   if(S.warn)app.append(warnModal());
   if(S.me.review){app.prepend(el("div",{class:"note reviewbar"},el("strong",{text:"Reviewer mode. "}),"Look around and try anything. Nothing you change is saved. Use “💬 Suggest a change” to send Stephanie ideas or fixes."));
     app.append(feedbackButton());}
+  else if(S.me.feedback&&S.me.id&&!S.needName)app.append(feedbackButton());
   {const fm=feedbackModal();if(fm)app.append(fm);}
   const nb=netBanner();if(nb)app.prepend(nb);
   if(fid){const n=document.getElementById(fid);if(n&&n!==document.activeElement){n.focus({preventScroll:true});try{if(sel&&sel[0]!=null)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}
@@ -889,7 +892,9 @@ function enterSheet(h,back){const close=closeEnter;
     el("div",{class:"modal sheet panel",role:"dialog","aria-modal":"true","aria-label":"Enter scores for "+h.name},
       back?el("button",{class:"ghost backlink",onclick:()=>{S.modal=null;S.confirm=null;schedule();}},"← All hitters"):null,
       el("div",{class:"sheethead"},el("h2",{},flc(h.country),h.name),el("div",{class:"row"},S.me.isOwner?undoBtn():null,el("button",{class:"ghost","aria-label":"Close",onclick:close},"Done"))),
-      hitterEntry(h)));}
+      hitterEntry(h),fbLink()));}
+// In pop-ups the floating button is hidden (it would cover Submit), so offer a link.
+const fbLink=()=>S.me.review||S.me.feedback?el("button",{class:"ghost fblink",onclick:()=>{S.fbOpen=true;S.fbDraft={text:"",kind:"look",where:whereAmI()};schedule();}},"💬 Suggest a change"):null;
 // The Enter scores pop-up: straight to the entry box for someone with one
 // hitter, otherwise a list of their hitters first.
 function enterPopup(){const mine=myHitters(),signedIn=!!S.me.id&&!S.needName;
@@ -898,7 +903,7 @@ function enterPopup(){const mine=myHitters(),signedIn=!!S.me.id&&!S.needName;
   return el("div",{class:"modal-back sheet-back",onclick:e=>{if(e.target===e.currentTarget)closeEnter()}},
     el("div",{class:"modal sheet panel",role:"dialog","aria-modal":"true","aria-label":"Enter scores"},
       el("div",{class:"sheethead"},el("h2",{text:"Enter scores"}),el("button",{class:"ghost","aria-label":"Close",onclick:closeEnter},"Done")),
-      ...vEnter(),el("button",{class:"ghost",style:"align-self:stretch;margin-top:6px",onclick:closeEnter},"Done")));}
+      ...vEnter(),el("button",{class:"ghost",style:"align-self:stretch;margin-top:6px",onclick:closeEnter},"Done"),fbLink()));}
 function confirmBox(text,onyes){return el("div",{class:"confirm"},el("div",{},text),el("div",{class:"row"},
   el("button",{class:"primary",disabled:S.busy,onclick:onyes},"Confirm"),el("button",{class:"ghost",onclick:()=>{S.confirm=null;schedule()}},"Cancel")));}
 function hitterEntry(h){const ev=EV(),card=el("section",{class:"panel hcard"},el("div",{class:"sechead"},el("h3",{},flc(h.country),h.name),
@@ -1972,8 +1977,8 @@ render();
     try{history.replaceState(null,"",location.pathname+"#tracker");}catch(e){}}
   window.addEventListener("htg-status",()=>schedule());
   window.addEventListener("htg-code-invalid",e=>{if(S.me.id)return;S.spectate=false;S.role="spectator";S.codeErr="That event code isn't active any more. Ask the director for the current one.";S.codeEntry=null;schedule();});
-  if(user){try{const me=await user.me();S.me={id:me.id,isOwner:!!me.isOwner||!!me.isReviewer,review:!!me.isReviewer};}catch(e){}
-    if(S.me.review)enableReview(db);
+  if(user){try{const me=await user.me();S.me={id:me.id,isOwner:!!me.isOwner||!!me.isReviewer,review:!!me.isReviewer,feedback:!!me.canFeedback};}catch(e){}
+    if(S.me.review)enableReview(db);if(S.me.feedback)document.body.classList.add("testing");
     try{const full=await LIF.me();if(full&&!full.name)S.needName=true;}catch(e){}
     if(!S.me.id&&LIF.getCode())S.spectate=true;
     if(S.invited&&S.me.id&&!S.me.isOwner){LIF.role("hitter");write("joins/"+S.me.id,{at:Date.now(),via:"invite"}).then(()=>{S.joins[S.me.id]=S.joins[S.me.id]||{at:Date.now()};schedule();}).catch(()=>{});}
