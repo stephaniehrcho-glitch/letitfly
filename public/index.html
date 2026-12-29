@@ -275,6 +275,8 @@ button.solidbtn{background:var(--bad);color:var(--bg);border-color:var(--bad)}
 .subnav button{border-radius:999px;padding:8px 16px;background:var(--panel);border:1px solid var(--line);color:var(--ink);white-space:nowrap}
 @media (hover:hover){.subnav button:hover{border-color:var(--accent)}}
 .subnav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+/* Tracker Round Robin / Match Play pills, about 22% bigger so they stand out (Stephanie, Dec 2026). */
+.subnav[aria-label="Tracker sections"] button[role="tab"]{font-size:16px;padding:10px 20px}
 .cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
 .cols>*{min-width:0}
 .list{display:flex;flex-direction:column}
