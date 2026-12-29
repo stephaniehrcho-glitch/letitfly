@@ -94,11 +94,10 @@ tr.cut td{border-top:2px solid var(--mark)}
 /* Division colours (Stephanie, Dec 2026), matched by division name: Champions
    blue, Competitors green, Contender orange, Challenger grey. Shown on the
    round robin rank and the division tag. */
-:root{--dv-champ:#a9cbe9;--dv-comp:#bfe0b0;--dv-cont:#f8bf86;--dv-chal:#d5d8da;--dv-ink:#13201a}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--dv-champ:#2b5b80;--dv-comp:#2f6230;--dv-cont:#8a4a17;--dv-chal:#545a5f;--dv-ink:#f2f6f3}}
-:root[data-theme="dark"]{--dv-champ:#2b5b80;--dv-comp:#2f6230;--dv-cont:#8a4a17;--dv-chal:#545a5f;--dv-ink:#f2f6f3}
+/* Same colours as the division winner cards, in light and dark mode (Stephanie picked these, Dec 28). */
+:root{--dv-champ:#4aa3e8;--dv-comp:#6cc04a;--dv-cont:#f0872a;--dv-chal:#b8bec3;--dv-ink:#13201a}
 .dv-champ{--dvc:var(--dv-champ)}.dv-comp{--dvc:var(--dv-comp)}.dv-cont{--dvc:var(--dv-cont)}.dv-chal{--dvc:var(--dv-chal)}
-td.rk,th.rkh{text-align:center;font-variant-numeric:tabular-nums}
+td.num.rk,th.rkh{text-align:center}
 td.rk[class*="dv-"]{background:var(--dvc);color:var(--dv-ink)}
 .chip[class*="dv-"]{background:var(--dvc);color:var(--dv-ink);border-color:transparent}
 tr.out td{opacity:.5}
@@ -844,9 +843,9 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
     el("td",{class:"num long"},r.longTie?el("span",{class:"chip mark",style:"margin-right:6px",text:"tie",onclick:()=>toast(r.tie?"Tied on every set":"Tied on Long · broken by the circled set")}):null,fmt(r.long)),
     el("td",{},divOf[r.h.id]?el("span",{class:"chip"+(ev.seeding?" on":"")+" "+divClass(divOf[r.h.id]),text:divOf[r.h.id]}):el("span",{class:"muted small",text:"—"})),
     // Ranking sits after Division, centred, same size as the other numbers (Stephanie, Dec 2026).
-    el("td",{class:"rk "+divClass(divOf[r.h.id]),text:r.rank}),
+    el("td",{class:"num rk "+divClass(divOf[r.h.id]),text:r.rank}),
     S.me.isOwner?el("td",{class:"pencell"},el("button",{class:"penbtn","aria-label":"Edit "+r.h.name+"'s round robin sets",onclick:()=>{S.sub="rrrow:"+r.h.id;S.focusId="i_rrr_0";schedule();}},pencil(r.cells.some(c=>c&&c.src==="td")))):null));
-  const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),el("td",{class:"rk",text:"–"}),S.me.isOwner?el("td",{class:"pencell"}):null));
+  const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),el("td",{class:"num rk",text:"–"}),S.me.isOwner?el("td",{class:"pencell"}):null));
   return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:"Round robin standings"}),
     el("span",{class:"muted small",text:`${n} set${n>1?"s":""} × ${ev.balls} balls · ranked on longest drive, ties broken by next-best set (circled)`})),
     rows.length||out.length?el("div",{class:"tblwrap"},el("table",{},el("thead",{},head),el("tbody",{},body,out))):el("div",{class:"note",text:"No hitters yet. The director adds them from the Director tab."}),
