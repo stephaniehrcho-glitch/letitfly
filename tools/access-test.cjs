@@ -59,12 +59,13 @@ async function view(u, code) {
     check(!v.docs['private/library'], who + ': no hitter library');
   }
 
+  // Signed in but not on the event: watches the live Tracker read-only (Dec 28).
   const o = await view(out);
   check(o.acc.startsWith('off'), 'outsider: marked as not on the event');
-  check(!o.docs['event/main'] && !o.docs['admin/state'], 'outsider: no live event');
-  check(!!o.docs['archive/past1'] && !o.docs['archive/up1'], 'outsider: past events only');
+  check(!!o.docs['event/main'] && o.docs['admin/state'] && !o.docs['admin/state'].log, 'outsider: live Tracker, no director log');
+  check(!!o.docs['archive/past1'] && !o.docs['archive/up1'], 'outsider: past events, no upcoming');
   const oe = (o.docs['rr/' + hit.id] || {}).e || {};
-  check(oe['eP:h1'] && !oe['eL:h1'] && !oe['eU:h1'], 'outsider: past scores only');
+  check(oe['eP:h1'] && oe['eL:h1'] && !oe['eU:h1'], 'outsider: live + past scores, no upcoming scores');
 
   const s = await view(null, 'TEST-1');
   check(s.acc.startsWith('on') && !!s.docs['event/main'], 'spectator: live Tracker');
@@ -91,22 +92,32 @@ async function view(u, code) {
   check(!(await view(out)).docs['private/notified'], 'request email list: director only');
   await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: {} } }) });
 
-  // In the browser: the outsider sees the note, then the director adds them and
-  // their screen switches to the live event without a reload.
+  // On a phone: someone not on the event sees the live Tracker; Enter scores
+  // offers "Request to be a hitter" (opening it sends nothing) and points
+  // non-hitters to the Tracker. Once the director adds them, their entry box
+  // appears without a reload.
+  const ph = await signIn('phone@test.com');
   const b = await chromium.launch();
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addCookies([{ name: 'lif_s', value: out.cookie.split('=')[1], domain: 'localhost', path: '/' }]);
+  await ctx.addCookies([{ name: 'lif_s', value: ph.cookie.split('=')[1], domain: 'localhost', path: '/' }]);
   const p = await ctx.newPage();
   let pageErrors = 0; p.on('pageerror', (e) => { pageErrors++; console.log('PAGE ERROR', e.message); });
   await p.goto(B + '/#tracker'); await p.waitForTimeout(2000);
-  check(await p.locator("text=You're not on the current event").count() > 0, 'outsider phone: shows "not on the current event"');
-  check(await p.locator('text=Hitter One').count() === 0, 'outsider phone: no live roster');
-  await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: { [out.id]: ['h2'] } } }) });
+  check(await p.locator('text=Hitter One').count() > 0, 'phone (not on event): sees the live Tracker');
+  await p.click('nav.tabs a:has-text("Enter scores")'); await p.waitForTimeout(800);
+  check(await p.locator('button:has-text("Request to be a hitter")').count() === 1, 'phone: Enter scores shows "Request to be a hitter"');
+  check(await p.locator('text=Follow the scoring live from the Tracker tab!').count() === 1, 'phone: points non-hitters to the Tracker');
+  check(!(await notified())[ph.id], 'phone: opening Enter scores sends no request');
+  await p.click('button:has-text("Request to be a hitter")'); await p.waitForTimeout(1200);
+  check(!!(await notified())[ph.id], 'phone: tapping the button sends the request');
+  check(await p.locator('text=Request sent').count() > 0, 'phone: shows "Request sent"');
+  await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: { [ph.id]: ['h2'] } } }) });
   await p.waitForTimeout(2500);
-  check(await p.locator('text=Hitter Two').count() > 0, 'outsider phone: live event appears once added (no reload)');
-  await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: {} } }) });
-  await p.waitForTimeout(2500);
-  check(await p.locator('text=Hitter Two').count() === 0, 'outsider phone: live event disappears once removed');
+  check(await p.locator('.sheet >> text=Hitter Two').count() > 0 && await p.locator('button:has-text("Request to be a hitter")').count() === 0, 'phone: entry box appears once added (no reload)');
+  await p.click('button:has-text("Done")').catch(() => {});
+  await p.goto(B + '/#tracker'); await p.waitForTimeout(1200);
+  await p.click('nav.tabs a:has-text("Enter scores")'); await p.waitForTimeout(800);
+  await p.locator('button:has-text("Go to the Tracker")').count().then(async (n) => { if (n) await p.click('button:has-text("Go to the Tracker")'); });
   check(pageErrors === 0, 'no page errors');
   await b.close();
 

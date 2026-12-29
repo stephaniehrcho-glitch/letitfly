@@ -273,11 +273,10 @@ async function currentUser(req, env) {
 /* ---------- who sees which event ---------- */
 
 // Stephanie's rule (Dec 2026):
-// - Hitters and scorekeepers see the live event only if they're on it.
-// - Everyone signed in, and spectators with the code, can browse past
-//   (completed) events.
+// - Everyone signed in, and spectators with the code, watch the live Tracker
+//   and can browse past (completed) events.
+// - Only people on the live event can enter scores for it.
 // - Upcoming events and the director's log are for the director (and reviewers).
-// - Spectators with the current code still watch the live Tracker.
 // This is enforced here, on the server, so hidden data is never sent to the
 // phone at all (hiding it only on screen wouldn't be enough).
 
@@ -360,7 +359,10 @@ function shapeFor(path, d, v, c) {
   if (coll === "vault") return v.role === "reviewer" || id === v.uid ? d : undefined;
   if (v.role === "reviewer") return d;
   if (v.role === "spect" && !SPECTATOR_READ.has(coll)) return undefined;
-  const live = liveState(v, c) === "on";
+  // Anyone signed in (on the event or not) and spectators watch the live
+  // Tracker read-only (Stephanie, Dec 28). Being on the event only matters for
+  // entering scores, which the app already limits to assigned hitters.
+  const st = liveState(v, c), live = st === "on" || st === "off";
   if (coll === "archive") return c.pastPaths.has(path) && d ? { ...d, admin: stripAdmin(d.admin) } : null;
   if (d == null) return live || coll === "joins" ? d : undefined;
   if (coll === "event") return live ? d : undefined;

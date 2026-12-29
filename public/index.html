@@ -772,8 +772,6 @@ function vTrackerLive(){const out=[];
   if(S.stale)out.push(el("div",{class:"note warn"},"Can't reach the live event data yet. What you see may be out of date."));
   const ev=EV();
   if(!ev){if(!S.past&&pastEvents().length)out.push(el("div",{class:"subnav"},el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();}},"Past events")));
-    // Signed in, but the server says they're not on the live event, so it isn't sent to them.
-    if(notOnEvent()){out.push(notOnEventPanel());return out;}
     out.push(el("div",{class:"panel sec"},el("h2",{text:"No live event right now"}),
     el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
   // brackets first in match play
@@ -851,16 +849,6 @@ function matchCard(r,seedOf,ph){if(!r)return el("div",{class:"match"});
     else st=el("div",{class:"st",text:r.ea.committed||r.eb.committed?"1 of 2 locked in":"Waiting for entries"});}
   return el("div",{class:"match"},slot(r.a,r.ea,r.la),slot(r.b,r.eb,r.lb),st);}
 
-/* ---------- not on the live event ---------- */
-// The server only sends the live event to people on it (plus the director,
-// reviewers and spectators with the code). Everyone else signed in gets past
-// events, and this note. The request button lets the director know they're here.
-const notOnEvent=()=>!S.me.isOwner&&!!S.me.id&&!EV()&&!S.past&&window.LIF?.access?.()==="off";
-function notOnEventPanel(inEnter){const joined=!!S.joins[S.me.id];
-  return el("div",{class:"panel sec"},el(inEnter?"h3":"h2",{text:"You're not on the current event"}),
-    el("p",{class:"muted",style:"margin:0"},joined?"Your request is in. Once the director adds you to the event, it shows up here.":"If you should be, contact the director. You can also let them know you're here with the button below."),
-    joined?null:el("div",{class:"row"},el("button",{class:"primary",disabled:S.busy,onclick:async()=>{S.busy=true;schedule();try{await write("joins/"+S.me.id,{at:Date.now()});S.joins[S.me.id]={at:Date.now()};toast("Request sent");}catch(e){toast("Couldn't send. Check your connection and try again.")}S.busy=false;schedule();}},"Request to be added")));}
-
 /* ---------- ENTER ---------- */
 function vEnter(){const ev=EV(),out=[];
   const msg=(t)=>{out.push(el("div",{class:"panel"},el("p",{style:"margin:0"},t)));return out;};
@@ -870,14 +858,18 @@ function vEnter(){const ev=EV(),out=[];
     for(const x of asideFor(r.key,h,e?.uid))if(x.u===S.me.id)asideNotes.push(el("div",{class:"note warn"},`Your ${x.v!=null?fmt(x.v):"entry"} for ${nameOf(h)} (${info.div.name} ${r.round}) reached the server after ${pname(e?.uid)}'s entry, so theirs counts. The director has been notified and can review it.`));}
   out.push(...asideNotes);
   if(S.canWrite===false)return msg("You have view-only access to this event. Ask the director to give you Contributor access so you can enter scores.");
-  if(!ev&&notOnEvent()){out.push(notOnEventPanel(true));return out;}
   if(!ev)return msg("The director hasn't set up this event yet.");
   const mine=ev.hitters.filter(h=>assigned(S.me.id,h.id)).map(h=>h.id);
   const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed in as ",el("strong",{text:meP?.name||"you"}),meP?.email?" · "+meP.email:""));
   if(!mine.length){const joined=!!S.joins[S.me.id];
-    out.push(el("div",{class:"panel sec"},el("h3",{text:joined?"Waiting for the director":"Get set up to enter"}),
-      el("p",{class:"muted",style:"margin:0"},joined?"Your request is in. The director will link you to your hitter (or the hitters you're scoring for), then your entry boxes show up here.":"Let the director know you're here. They'll link you to your hitter, or to the group you're scoring for."),
-      joined?null:el("div",{class:"row"},el("button",{class:"primary",disabled:S.busy,onclick:async()=>{S.busy=true;schedule();try{await write("joins/"+S.me.id,{at:Date.now()});S.joins[S.me.id]={at:Date.now()};toast("Request sent");}catch(e){toast("Couldn't send. Check your access.")}S.busy=false;schedule();}},"Request to enter scores"))));
+    // Not linked to any hitter yet. A request only goes to the directors (and
+    // emails them) when they tap the button; opening this pop-up sends nothing.
+    out.push(el("div",{class:"panel sec"},el("h3",{text:joined?"Request sent":"Hitting in this event?"}),
+      el("p",{class:"muted",style:"margin:0"},joined?"The director has your request. Once they add you, your entry boxes show up here.":"Tap the button and the director will add you. Your entry boxes show up here once they do."),
+      joined?null:el("div",{class:"row"},el("button",{class:"primary",disabled:S.busy,onclick:async()=>{S.busy=true;schedule();try{await write("joins/"+S.me.id,{at:Date.now()});S.joins[S.me.id]={at:Date.now()};toast("Request sent");}catch(e){toast("Couldn't send. Check your connection and try again.")}S.busy=false;schedule();}},"Request to be a hitter"))),
+      el("div",{class:"panel sec"},el("h3",{text:"Not hitting in this event?"}),
+        el("p",{class:"muted",style:"margin:0"},"Follow the scoring live from the Tracker tab!"),
+        el("div",{class:"row"},el("button",{onclick:()=>goView("tracker")},"Go to the Tracker"))));
     return out;}
   const tip={setup:"Entry opens when the director starts the round robin.",rr:"Tap a hitter to enter their sets.",match:"Tap a hitter to enter. Numbers stay sealed until both hitters lock in.",final:"The event is complete."}[ev.phase];
   const rows=mine.map(hitter).filter(Boolean).map(h=>({h,sm:enterSummary(h)}));rows.sort((a,b)=>(b.sm.act?1:0)-(a.sm.act?1:0));
