@@ -98,6 +98,7 @@ tr.cut td{border-top:2px solid var(--mark)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--dv-champ:#2b5b80;--dv-comp:#2f6230;--dv-cont:#8a4a17;--dv-chal:#545a5f;--dv-ink:#f2f6f3}}
 :root[data-theme="dark"]{--dv-champ:#2b5b80;--dv-comp:#2f6230;--dv-cont:#8a4a17;--dv-chal:#545a5f;--dv-ink:#f2f6f3}
 .dv-champ{--dvc:var(--dv-champ)}.dv-comp{--dvc:var(--dv-comp)}.dv-cont{--dvc:var(--dv-cont)}.dv-chal{--dvc:var(--dv-chal)}
+td.rk,th.rkh{text-align:center;font-variant-numeric:tabular-nums}
 td.rk[class*="dv-"]{background:var(--dvc);color:var(--dv-ink)}
 .chip[class*="dv-"]{background:var(--dvc);color:var(--dv-ink);border-color:transparent}
 tr.out td{opacity:.5}
@@ -142,14 +143,20 @@ svg.blines path{fill:none;stroke:var(--muted);stroke-width:1;opacity:.7}
 .champ{align-self:center;border:2px solid var(--mark);border-radius:10px;padding:10px 14px;background:var(--mark-soft);width:200px}
 .champ small{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .champ .cn{font-family:var(--f-display);font-size:22px;font-weight:800;text-transform:uppercase;overflow-wrap:anywhere}
-/* Division winner card in the division's colour, with its shield. The shield
-   art has a black background, so the card is dark in light and dark mode. */
-.champ[class*="dv-"]{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;background:#000;color:#f2f6f3;border-color:var(--dvs);box-shadow:0 0 16px -4px var(--dvs)}
-.champ[class*="dv-"] small{color:var(--dvs)}
-.champ .shield{height:72px;width:auto;flex:none;display:block}
-/* Wide enough for the name on one line (it can stick out past the finals column). */
-.round>.champ[class*="dv-"]{right:auto;min-width:100%;width:max-content;max-width:340px}
-.dv-champ{--dvs:#4aa3e8}.dv-comp{--dvs:#6cc04a}.dv-cont{--dvs:#f0872a}.dv-chal{--dvs:#b8bec3}
+/* Division winner: the shield stands out beside a card in the division's
+   colour, with how the final was won (Stephanie, Dec 2026). The shields have
+   transparent backgrounds, so they sit on light or dark pages. */
+.dv-champ{--dvs:#4aa3e8;--dvt:#1f6fb5}.dv-comp{--dvs:#6cc04a;--dvt:#3d8a1f}.dv-cont{--dvs:#f0872a;--dvt:#c45f0a}.dv-chal{--dvs:#b8bec3;--dvt:#5f666b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{--dvt:var(--dvs)}}
+:root[data-theme="dark"] .hero{--dvt:var(--dvs)}
+.champ.hero{display:flex;align-items:center;background:none;border:0;padding:0;box-shadow:none;width:max-content;max-width:440px}
+.hero .shield{height:120px;width:auto;flex:none;display:block;margin-right:-30px;position:relative;z-index:2;filter:drop-shadow(0 0 8px var(--dvs));animation:shglow 2.8s ease-in-out infinite}
+@keyframes shglow{0%,100%{filter:drop-shadow(0 0 5px var(--dvs))}50%{filter:drop-shadow(0 0 16px var(--dvs))}}
+@media (prefers-reduced-motion:reduce){.hero .shield{animation:none}}
+.hero .hc{position:relative;z-index:1;padding:12px 18px 12px 42px;border:2px solid var(--dvs);border-radius:12px;background:var(--panel);background:linear-gradient(90deg,color-mix(in srgb,var(--dvs) 30%,var(--panel)),var(--panel) 85%);box-shadow:0 0 20px -6px var(--dvs);min-width:0}
+.hero small{color:var(--dvt);font-weight:700}
+.hero .cn{font-size:24px;line-height:1.1;margin:2px 0}
+.hero .fs{font-size:12.5px;color:var(--muted)}
 /* entry */
 .hcard{display:flex;flex-direction:column;gap:12px}
 .sets{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr))}
@@ -812,11 +819,14 @@ function projectedSection(){const ev=EV(),rows=ranking();if(!rows.length)return 
       return el("div",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:d.name}),el("span",{class:"muted small",text:shapeText(d.seeds.length,d.fill)})),
         rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},bracketCols(rounds,m=>matchCard(res[m.id],seedOf,ph),rd=>rd.label)))
         :el("div",{class:"note",text:d.seeds.length===1?(ph?ph(d.seeds[0]):nameOf(d.seeds[0]))+" is the only hitter in this division.":"No hitters in this division yet."}));}));}
-// Division winner card: the division's colour and shield (Stephanie, Dec 2026).
-const SHIELD={"dv-champ":["champions",154],"dv-comp":["competitors",182],"dv-cont":["contender",170],"dv-chal":["challenger",182]};
-function champCard(dname,hid){const dc=divClass(dname),sh=SHIELD[dc];
-  return el("div",{class:"champ "+dc},sh?el("img",{class:"shield",src:`/img/div-${sh[0]}.jpg`,alt:dname+" division",width:Math.round(sh[1]/2),height:72}):null,
-    el("div",{},el("small",{text:dname+" winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid))));}
+// Division winner: shield, name and how they won the final (Stephanie, Dec 2026).
+const SHIELD={"dv-champ":"champions","dv-comp":"competitors","dv-cont":"contender","dv-chal":"challenger"};
+function champCard(dname,hid,fin){const dc=divClass(dname),sh=SHIELD[dc];let how="";
+  if(fin&&(fin.a===hid||fin.b===hid)){const opp=fin.a===hid?fin.b:fin.a,me=fin.a===hid?fin.ea:fin.eb,them=fin.a===hid?fin.eb:fin.ea;
+    if(opp&&opp!=="BYE")how=typeof me?.v==="number"&&typeof them?.v==="number"?`Won the final ${fmt(me.v)} – ${fmt(them.v)} over ${nameOf(opp)}`:`Beat ${nameOf(opp)} in the final`;}
+  const card=el("div",{class:"hc"},el("small",{text:dname+" division winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid)),how?el("div",{class:"fs",text:how}):null);
+  if(!sh)return el("div",{class:"champ"},el("small",{text:dname+" winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid)));
+  return el("div",{class:"champ hero "+dc},el("img",{class:"shield",src:`/img/div-${sh}.webp`,alt:dname+" division",width:126,height:120}),card);}
 // Colour class for a division, by its name (any other name stays uncoloured).
 function divClass(name){const n=String(name||"").toLowerCase();
   return n.includes("champion")?"dv-champ":n.includes("competitor")?"dv-comp":n.includes("contender")?"dv-cont":n.includes("challenger")?"dv-chal":"";}
@@ -824,9 +834,8 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
   const proj=ev.seeding?null:project(rows.map(r=>r.h.id),ev.divisions);
   const divOf={};(ev.seeding?ev.seeding.divisions:proj.divs).forEach(d=>d.seeds.forEach(id=>divOf[id]=d.name));
   const starts=new Set();if(proj){let i=0;proj.divs.forEach((d,ix)=>{if(ix>0&&d.seeds.length)starts.add(i);i+=d.seeds.length;});}
-  const head=el("tr",{},el("th",{class:"num",text:"#"}),el("th",{text:"Hitter"}),[...Array(n)].map((_,i)=>el("th",{class:"num",text:"Set "+(i+1)})),el("th",{class:"tbr","aria-label":"Tie groups"}),el("th",{class:"num",text:"Long"}),el("th",{text:"Division"}),S.me.isOwner?el("th",{class:"pencell","aria-label":"Edit"}):null);
+  const head=el("tr",{},el("th",{text:"Hitter"}),[...Array(n)].map((_,i)=>el("th",{class:"num",text:"Set "+(i+1)})),el("th",{class:"tbr","aria-label":"Tie groups"}),el("th",{class:"num",text:"Long"}),el("th",{text:"Division"}),el("th",{class:"rkh",text:"Ranking"}),S.me.isOwner?el("th",{class:"pencell","aria-label":"Edit"}):null);
   const body=rows.map((r,i)=>el("tr",{class:starts.has(i)?"cut":null},
-    el("td",{class:"num rk "+divClass(divOf[r.h.id])},el("span",{class:"rank",text:r.rank})),
     el("td",{},flc(r.h.country),r.h.name,r.h.site?el("span",{class:"muted small",text:" · "+r.h.site}):null,r.tie?el("span",{class:"chip bad review",text:"Review – no tiebreaker",onclick:()=>toast(`Tied on every set with ${(r.tieWith||[]).join(", ")}. Nothing breaks this tie, so the director needs to decide the order.`)}):null),
     r.cells.map((c,ci)=>el("td",{class:"num",onclick:c?()=>toast((r.tbCells.has(ci)?"Broke a tie on Long · ":"")+(c.src==="td"?"Set by the director":(c.edited?"Edited ":"Submitted ")+tstr(c.at))):null},c?(r.tbCells.has(ci)?el("span",{class:"tb",text:fmt(c.v)}):fmt(c.v)):el("span",{class:"muted",text:"—"}),c&&c.src==="td"?el("span",{class:"muted small",text:" ✎"}):null,
       S.me.isOwner&&c?flagBang([c.off?lateReason(pname(c.uid),c):null,
@@ -834,8 +843,10 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
     el("td",{class:"tbr"},r.tg?el("span",{class:"br "+r.tg,"aria-hidden":"true"}):null),
     el("td",{class:"num long"},r.longTie?el("span",{class:"chip mark",style:"margin-right:6px",text:"tie",onclick:()=>toast(r.tie?"Tied on every set":"Tied on Long · broken by the circled set")}):null,fmt(r.long)),
     el("td",{},divOf[r.h.id]?el("span",{class:"chip"+(ev.seeding?" on":"")+" "+divClass(divOf[r.h.id]),text:divOf[r.h.id]}):el("span",{class:"muted small",text:"—"})),
+    // Ranking sits after Division, centred, same size as the other numbers (Stephanie, Dec 2026).
+    el("td",{class:"rk "+divClass(divOf[r.h.id]),text:r.rank}),
     S.me.isOwner?el("td",{class:"pencell"},el("button",{class:"penbtn","aria-label":"Edit "+r.h.name+"'s round robin sets",onclick:()=>{S.sub="rrrow:"+r.h.id;S.focusId="i_rrr_0";schedule();}},pencil(r.cells.some(c=>c&&c.src==="td")))):null));
-  const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{class:"num",text:"–"}),el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),S.me.isOwner?el("td",{class:"pencell"}):null));
+  const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),el("td",{class:"rk",text:"–"}),S.me.isOwner?el("td",{class:"pencell"}):null));
   return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:"Round robin standings"}),
     el("span",{class:"muted small",text:`${n} set${n>1?"s":""} × ${ev.balls} balls · ranked on longest drive, ties broken by next-best set (circled)`})),
     rows.length||out.length?el("div",{class:"tblwrap"},el("table",{},el("thead",{},head),el("tbody",{},body,out))):el("div",{class:"note",text:"No hitters yet. The director adds them from the Director tab."}),
@@ -854,7 +865,7 @@ function bracketCols(rounds,cardFn0,label,champ){const cardFn=m=>tagCard(cardFn0
   return cols;}
 function divisionSection(b){const {div,rounds,res,champ}=b;
   const seedOf=id=>{const i=div.seeds.indexOf(id);return i>=0?b.off+i+1:""};
-  const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · 1 set × "+EV().mpBalls,champ?champCard(div.name,champ):null);
+  const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · 1 set × "+EV().mpBalls,champ?champCard(div.name,champ,rounds.length?res[rounds[rounds.length-1].matches[0].id]:null):null);
   return el("section",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:div.name+" division"}),el("span",{class:"muted small",text:shapeText(div.seeds.length,div.fill)})),
     rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},cols)):el("div",{class:"note",text:div.seeds.length===1?nameOf(div.seeds[0])+" is the only hitter in this division.":"No hitters in this division."}));}
 function matchCard(r,seedOf,ph){if(!r)return el("div",{class:"match"});
