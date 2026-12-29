@@ -790,7 +790,7 @@ function pencil(on){const sp=document.createElement("span");sp.className="pen"+(
   try{sp.innerHTML='<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 1.6a1.5 1.5 0 0 1 2.1 0l1 1a1.5 1.5 0 0 1 0 2.1L5.6 13.5 2 14l.5-3.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';}catch(e){sp.textContent="✎";}return sp;}
 function rrRowModal(hid){const ev=EV(),h=hitter(hid),n=ev.rrSets,close=()=>{S.sub=null;for(let i=0;i<n;i++)delete D["rrr_"+i];schedule();};
   const cells=[...Array(n)].map((_,i)=>rrCell(hid,i));
-  const inputs=cells.map((c,i)=>inp("rrr_"+i,{class:"yds",inputmode:"decimal",placeholder:"yds","aria-label":`Set ${i+1}`},c?String(c.v):""));
+  const inputs=cells.map((c,i)=>inp("rrr_"+i,{class:"yds",inputmode:"decimal",placeholder:"Yds","aria-label":`Set ${i+1}`},c?String(c.v):""));
   const save=()=>{const ch=[];for(let i=0;i<n;i++){const raw=inputs[i].value.trim(),c=cells[i];if(!raw){continue;}const v=parseYds(raw);if(v==null)return toast(`Set ${i+1}: enter the distance in yards`);if(!c||v!==c.v)ch.push([i,v,c]);}
     close();if(!ch.length)return;numChange(ch.map(([i,v])=>({t:"rr",hid,i,v})),`Round robin: ${h.name} `+ch.map(([i,v,c])=>`set ${i+1} → ${fmt(v)}${c?` (was ${fmt(c.v)})`:""}`).join(", "));};
   const clear=i=>{numChange([{t:"rr",hid,i,v:null}],`Round robin: removed director value for ${h.name} set ${i+1}`);delete D["rrr_"+i];};
@@ -976,20 +976,20 @@ function hitterEntry(h){const ev=EV(),card=el("section",{class:"panel hcard"},el
   h.status==="withdrawn"?el("span",{class:"chip bad",text:tc("Withdrawn")}):h.site?el("span",{class:"chip",text:tc(h.site)}):null));
   if(h.status==="withdrawn")return card;
   if(ev.phase==="rr"){const sets=el("div",{class:"sets"});
-    for(let i=0;i<ev.rrSets;i++){const c=rrCell(h.id,i),k=`rr_${h.id}_${i}`;const box=el("div",{class:"setbox"},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:"Set "+(i+1)}),el("span",{class:"muted small",text:ev.balls+" balls"})));
+    for(let i=0;i<ev.rrSets;i++){const c=rrCell(h.id,i),k=`rr_${h.id}_${i}`;const box=el("div",{class:"setbox"},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:tc("Set "+(i+1))}),el("span",{class:"muted small",text:tc(ev.balls+" balls")})));
       if(c&&S.editRR===k&&c.src==="entry"){
         {const input=inp("e"+k,{class:"yds",inputmode:"decimal","aria-label":`Edit set ${i+1}`},String(c.v));
           box.append(el("div",{class:"row"},input,el("button",{class:"primary",onclick:()=>{const v=parseYds(input.value);if(v==null)return toast("Enter the distance in yards, like 412");if(v===c.v){S.editRR=null;schedule();return;}delete D["e"+k];submitRR(h.id,String(i),v,true);}},tc("Save")),
             el("button",{class:"ghost",onclick:()=>{S.editRR=null;delete D["e"+k];schedule();}},tc("Cancel"))));}}
       else if(c){box.append(el("div",{class:"row",style:"justify-content:space-between"},el("div",{class:"big",text:fmt(c.v)+" yds"}),
           c.src==="entry"&&ev.phase==="rr"?el("button",{class:"pill",onclick:()=>{S.editRR=k;S.confirm=null;delete D["e"+k];schedule();}},tc("Edit")):null),
-        el("div",{class:"muted small",text:c.src==="td"?"Set by the director":(c.edited?"Edited ":"Submitted ")+tstr(c.at)}));}
-      else{const input=inp(k,{class:"yds",inputmode:"decimal",placeholder:"yds","aria-label":`Set ${i+1} longest drive`});
+        el("div",{class:"muted small",text:tc(c.src==="td"?"Set by the director":(c.edited?"Edited ":"Submitted ")+tstr(c.at))}));}
+      else{const input=inp(k,{class:"yds",inputmode:"decimal",placeholder:"Yds","aria-label":`Set ${i+1} longest drive`});
         box.append(el("div",{class:"row"},input,el("button",{class:"primary",disabled:S.busy,onclick:()=>{const v=parseYds(input.value);if(v==null)return toast("Enter the distance in yards, like 412");delete D[k];submitRR(h.id,String(i),v);}},tc("Submit"))));}
       sets.append(box);}
     card.append(sets);}
   else if(ev.phase==="match"||ev.phase==="final"){const cs=[...Array(ev.rrSets)].map((_,i)=>rrCell(h.id,i)),vals=cs.filter(Boolean).map(c=>c.v);
-    card.append(el("div",{class:"setbox rrsum"},el("div",{class:"row sh"},el("strong",{text:"Round Robin"}),el("span",{class:"muted small",text:"Long "+fmt(vals.length?Math.max(...vals):null)})),
+    card.append(el("div",{class:"setbox rrsum"},el("div",{class:"row sh"},el("strong",{text:tc("Round Robin")}),el("span",{class:"muted small",text:"Long "+fmt(vals.length?Math.max(...vals):null)})),
       el("div",{class:"row"},el("span",{class:"mono",text:cs.map(c=>c?fmt(c.v):"—").join(" · ")}),S.me.isOwner?el("button",{class:"penbtn","aria-label":"Edit round robin sets",onclick:()=>{S.sub="rrrow:"+h.id;S.focusId="i_rrr_0";schedule();}},pencil(cs.some(c=>c&&c.src==="td"))):null)));}
   if(ev.phase==="match"||ev.phase==="final"){
     const lost=S.brackets.some(b=>Object.values(b.res).some(r=>(r.a===h.id||r.b===h.id)&&r.winner!==undefined&&r.winner!=="BYE"&&r.winner!==h.id));
@@ -1023,13 +1023,13 @@ function matchSetsBox(h){const ev=EV(),hid=h.id,rd=rrDone(h.id),V=S.vault[S.me.i
   const myVal=(e,key,k)=>{if(e.src==="td")return e.v;const W=(e.uid&&S.vault[e.uid])||V;return e.ahead!=null?W?.ahead?.[nk(hid)]?.[k]?.v:W?.m?.[key]?.[hid]?.v;};
   const grid=el("div",{class:"sets"});
   const inputBox=(ck,label,confirmText,go)=>{if(S.confirm&&S.confirm.k===ck)return confirmBox(confirmText(S.confirm.v),()=>go(S.confirm.v));
-    const input=inp(ck,{class:"yds",inputmode:"decimal",placeholder:"yds","aria-label":label});
+    const input=inp(ck,{class:"yds",inputmode:"decimal",placeholder:"Yds","aria-label":label});
     return el("div",{class:"row"},input,el("button",{class:"primary",onclick:()=>{const v=parseYds(input.value);if(v==null)return toast("Enter the distance in yards, like 412");S.confirm={k:ck,v};schedule();}},tc("Lock in")));};
   for(let k=0;k<slots;k++){const r=byIdx[k];
     if(r){const opp=r.a===hid?r.b:r.a,oIdx=r.a===hid?r.ib:r.ia;
       for(let a=0;a<=r.att;a++){const key=EK()+r.pk+"#"+a,label="Match play – Set "+(k+1)+(a?" rehit"+(a>1?" "+a:""):"");
         const e=a===r.att?(r.a===hid?r.ea:r.eb):entryFor(key,hid,a?null:k),oe=a===r.att?(r.a===hid?r.eb:r.ea):entryFor(key,opp,a?null:oIdx);
-        const b=el("div",{class:"setbox"+(a?" rehit":"")},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:label}),el("span",{class:"muted small",text:r.round})));
+        const b=el("div",{class:"setbox"+(a?" rehit":"")},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:tc(label)}),el("span",{class:"muted small",text:tc(r.round)})));
         const vs="vs "+nameOf(opp);
         const ek=key+"|"+hid;
         if(e.committed&&S.me.isOwner&&S.mpEdit===ek){const mv=myVal(e,key,k);
@@ -1049,15 +1049,15 @@ function matchSetsBox(h){const ev=EV(),hid=h.id,rd=rrDone(h.id),V=S.vault[S.me.i
         else if(e.committed)line=oe.committed?"Both locked in · revealing":`Sealed until ${nameOf(opp)} locks in`;
         else line=`${vs} · ${oe.committed?nameOf(opp)+" has locked in":nameOf(opp)+" hasn't locked in yet"}`;
         if(!e.committed&&a===r.att&&r.status==="live"&&ev.phase==="match"&&rd)b.append(inputBox("mp_"+key+"_"+hid,label,v=>`Lock in ${fmt(v)} yds for ${h.name}, ${label}? It stays sealed until ${nameOf(opp)} locks in, and it can't be changed.`,v=>lockMatch(key,hid,v)));
-        b.append(el("div",{class:"muted small",text:line}));grid.append(b);}
+        b.append(el("div",{class:"muted small",text:tc(line)}));grid.append(b);}
       continue;}
-    const label="Match play – Set "+(k+1),b=el("div",{class:"setbox"},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:label}),el("span",{class:"muted small",text:"hit ahead"})));
-    if(ahead[k]){const mv=V?.ahead?.[nk(hid)]?.[k]?.v;b.append(el("div",{class:"big",text:mv!=null?fmt(mv)+" yds":"Sealed"}),el("div",{class:"muted small",text:"Locked "+tstr(ahead[k].c.at)+" · used for your next match"}));}
+    const label="Match play – Set "+(k+1),b=el("div",{class:"setbox"},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:tc(label)}),el("span",{class:"muted small",text:tc("hit ahead")})));
+    if(ahead[k]){const mv=V?.ahead?.[nk(hid)]?.[k]?.v;b.append(el("div",{class:"big",text:mv!=null?fmt(mv)+" yds":"Sealed"}),el("div",{class:"muted small",text:tc("Locked "+tstr(ahead[k].c.at)+" · used for your next match")}));}
     else if(k===nextFuture&&open&&rd)b.append(inputBox("ah_"+hid+"_"+k,label,v=>`Lock in ${fmt(v)} yds as ${label} for ${h.name}? It stays sealed and can't be changed.`,v=>lockAhead(hid,String(k),v)));
-    else b.append(el("div",{class:"row"},el("input",{class:"yds",disabled:true,placeholder:"yds","aria-label":label}),el("button",{disabled:true},tc("Lock in"))),el("div",{class:"muted small",text:!rd?`Finish all ${ev.rrSets} round robin sets first`:`Lock in set ${k} first`}));
+    else b.append(el("div",{class:"row"},el("input",{class:"yds",disabled:true,placeholder:"Yds","aria-label":label}),el("button",{disabled:true},tc("Lock in"))),el("div",{class:"muted small",text:tc(!rd?`Finish all ${ev.rrSets} round robin sets first`:`Lock in set ${k} first`)}));
     grid.append(b);}
   const filled=k=>{if(ahead[k])return true;const r=byIdx[k];if(!r)return false;return!!(r.a===hid?r.ea:r.eb)?.committed;};
-  if(open&&slots>0&&filled(slots-1))grid.append(el("button",{class:"setbox addset","aria-label":"Add another match play set",onclick:()=>{S.aheadSlots[hid]=slots+1;schedule();}},el("span",{class:"plus",text:"+"}),el("span",{class:"small",text:"Add set "+(slots+1)})));
+  if(open&&slots>0&&filled(slots-1))grid.append(el("button",{class:"setbox addset","aria-label":"Add another match play set",onclick:()=>{S.aheadSlots[hid]=slots+1;schedule();}},el("span",{class:"plus",text:"+"}),el("span",{class:"small",text:tc("Add set "+(slots+1))})));
   if(!grid.childNodes.length)return el("div");
   return el("div",{class:"sec",style:"border-top:1px solid var(--line);padding-top:12px"},
     el("div",{class:"sechead"},el("strong",{text:tc("Match play")}),el("span",{class:"muted small",text:tc(`1 set × ${ev.mpBalls} balls each`)})),
@@ -1453,7 +1453,7 @@ function inviteScorerModal(){const close=()=>{S.modal=null;S.invDraft=null;sched
 function correctionsSection(){const ev=EV(),hs=ev.hitters;
   const hSel=el("select",{id:"c_h","aria-label":"Hitter",value:D.c_h||"",onchange:e=>{D.c_h=e.target.value;schedule()}},el("option",{value:""},"Choose hitter…"),hs.map(h=>el("option",{value:h.id},h.name)));
   const sSel=el("select",{id:"c_s","aria-label":"Set",value:D.c_s||"0",onchange:e=>{D.c_s=e.target.value;schedule()}},[...Array(ev.rrSets)].map((_,i)=>el("option",{value:String(i)},"Set "+(i+1))));
-  const v=inp("c_v",{class:"yds",inputmode:"decimal",placeholder:"yds","aria-label":"Corrected distance"});
+  const v=inp("c_v",{class:"yds",inputmode:"decimal",placeholder:"Yds","aria-label":"Corrected distance"});
   const cur=D.c_h?rrCell(D.c_h,+(D.c_s||0)):null;
   const apply=()=>{const h=D.c_h,i=D.c_s||"0",n=parseYds(v.value);if(!h)return toast("Choose a hitter");if(n==null)return toast("Enter the distance in yards");D.c_v="";
     numChange([{t:"rr",hid:h,i,v:n}],`Round robin: ${nameOf(h)} set ${+i+1} → ${fmt(n)}${cur?` (was ${fmt(cur.v)})`:""}`);};
