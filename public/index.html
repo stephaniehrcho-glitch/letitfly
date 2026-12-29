@@ -101,6 +101,8 @@ tr.cut td{border-top:2px solid var(--mark)}
 :root{--dv-champ:#4aa3e8;--dv-comp:#6cc04a;--dv-cont:#f0872a;--dv-chal:#b8bec3;--dv-ink:#13201a}
 .dv-champ{--dvc:var(--dv-champ)}.dv-comp{--dvc:var(--dv-comp)}.dv-cont{--dvc:var(--dv-cont)}.dv-chal{--dvc:var(--dv-chal)}
 /* Long, in its division colour (Stephanie, Dec 28). */
+/* Rank: narrow column, same size as the other numbers (Stephanie, Dec 28). */
+th.rkl,td.rkl{width:1%;white-space:nowrap;padding-left:6px;padding-right:6px;text-align:center}
 .lv{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--dvc);color:var(--dv-ink)}
 .chip[class*="dv-"]{background:var(--dvc);color:var(--dv-ink);border-color:transparent}
 tr.out td{opacity:.5}
@@ -840,9 +842,9 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
   const proj=ev.seeding?null:project(rows.map(r=>r.h.id),ev.divisions);
   const divOf={};(ev.seeding?ev.seeding.divisions:proj.divs).forEach(d=>d.seeds.forEach(id=>divOf[id]=d.name));
   const starts=new Set();if(proj){let i=0;proj.divs.forEach((d,ix)=>{if(ix>0&&d.seeds.length)starts.add(i);i+=d.seeds.length;});}
-  const head=el("tr",{},el("th",{class:"num",text:"#"}),el("th",{text:"Hitter"}),[...Array(n)].map((_,i)=>el("th",{class:"num",text:"Set "+(i+1)})),el("th",{class:"tbr","aria-label":"Tie groups"}),el("th",{class:"num",text:"Long"}),el("th",{text:"Division"}),S.me.isOwner?el("th",{class:"pencell","aria-label":"Edit"}):null);
+  const head=el("tr",{},el("th",{class:"num rkl",text:"#"}),el("th",{text:"Hitter"}),[...Array(n)].map((_,i)=>el("th",{class:"num",text:"Set "+(i+1)})),el("th",{class:"tbr","aria-label":"Tie groups"}),el("th",{class:"num",text:"Long"}),el("th",{text:"Division"}),S.me.isOwner?el("th",{class:"pencell","aria-label":"Edit"}):null);
   const body=rows.map((r,i)=>el("tr",{class:starts.has(i)?"cut":null},
-    el("td",{class:"num"},el("span",{class:"rank",text:r.rank})),
+    el("td",{class:"num rkl",text:r.rank}),
     el("td",{},flc(r.h.country),r.h.name,r.h.site?el("span",{class:"muted small",text:" · "+r.h.site}):null,r.tie?el("span",{class:"chip bad review",text:"Review – no tiebreaker",onclick:()=>toast(`Tied on every set with ${(r.tieWith||[]).join(", ")}. Nothing breaks this tie, so the director needs to decide the order.`)}):null),
     r.cells.map((c,ci)=>el("td",{class:"num",onclick:c?()=>toast((r.tbCells.has(ci)?"Broke a tie on Long · ":"")+(c.src==="td"?"Set by the director":(c.edited?"Edited ":"Submitted ")+tstr(c.at))):null},c?(r.tbCells.has(ci)?el("span",{class:"tb",text:fmt(c.v)}):fmt(c.v)):el("span",{class:"muted",text:"—"}),c&&c.src==="td"?el("span",{class:"muted small",text:" ✎"}):null,
       S.me.isOwner&&c?flagBang([c.off?lateReason(pname(c.uid),c):null,
@@ -851,7 +853,7 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
     el("td",{class:"num long"},r.longTie?el("span",{class:"chip mark",style:"margin-right:6px",text:"tie",onclick:()=>toast(r.tie?"Tied on every set":"Tied on Long · broken by the circled set")}):null,divOf[r.h.id]&&r.long!=null&&divClass(divOf[r.h.id])?el("span",{class:"lv "+divClass(divOf[r.h.id]),text:fmt(r.long)}):fmt(r.long)),
     el("td",{},divOf[r.h.id]?el("span",{class:"chip"+(ev.seeding?" on":"")+" "+divClass(divOf[r.h.id]),text:divOf[r.h.id]}):el("span",{class:"muted small",text:"—"})),
     S.me.isOwner?el("td",{class:"pencell"},el("button",{class:"penbtn","aria-label":"Edit "+r.h.name+"'s round robin sets",onclick:()=>{S.sub="rrrow:"+r.h.id;S.focusId="i_rrr_0";schedule();}},pencil(r.cells.some(c=>c&&c.src==="td")))):null));
-  const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{class:"num",text:"–"}),el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),S.me.isOwner?el("td",{class:"pencell"}):null));
+  const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{class:"num rkl",text:"–"}),el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),S.me.isOwner?el("td",{class:"pencell"}):null));
   return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:"Round robin standings"}),
     el("span",{class:"muted small",text:`${n} set${n>1?"s":""} × ${ev.balls} balls · ranked on longest drive, ties broken by next-best set (circled)`})),
     rows.length||out.length?el("div",{class:"tblwrap"},el("table",{},el("thead",{},head),el("tbody",{},body,out))):el("div",{class:"note",text:"No hitters yet. The director adds them from the Director tab."}),
