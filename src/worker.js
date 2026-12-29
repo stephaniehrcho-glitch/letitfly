@@ -430,7 +430,62 @@ async function writeDoc(req, env, me, url, later) {
   ).bind(path, path.split("/")[0], data, t, me.id).run();
   const d = data == null ? null : JSON.parse(data);
   later(notifyHub(env, { now: t, docs: [{ p: path, d, t }], eventCode: path === "event/main" ? (d && d.code) || "" : undefined }));
+  if (path.split("/")[0] === "joins" && d && !isOwnerEmail(env, me.email) && !isReviewerEmail(env, me.email))
+    later(emailJoinRequest(env, me, d, url).catch((e) => console.error("join email", e)));
   return json({ ok: true, t });
+}
+
+/* ---------- "request to be added" emails ---------- */
+
+// Someone tapped "Request to be added" / "Request to enter scores": email every
+// director, once per person per event (Stephanie, Dec 2026). Not for people
+// already linked to the event, and not for invite-link sign-ins (they're
+// already on the roster). Who's been emailed is kept in private/notified
+// (director-only), for the live event only.
+async function emailJoinRequest(env, me, join, url) {
+  if (join.via === "invite") return;
+  const getDoc = async (p) => {
+    const r = await env.DB.prepare("SELECT data FROM docs WHERE path=?").bind(p).first();
+    return r && r.data ? JSON.parse(r.data) : null;
+  };
+  const ev = await getDoc("event/main");
+  if (!ev) return;
+  const a = (ev.assign || {})[me.id];
+  if (Array.isArray(a) && a.some((x) => x !== "noself")) return;
+  const eid = ev.eid || "";
+  const old = (await getDoc("private/notified")) || {};
+  const seen = old[eid] || {};
+  if (seen[me.id]) return;
+  const to = String(env.OWNER_EMAILS || "").split(/[\s,;]+/).map(normEmail).filter(validEmail);
+  if (!to.length) return;
+
+  const app = env.APP_NAME || "Hit The Grid";
+  const who = String(me.name || "").trim() || me.email;
+  const evName = ev.name || "the current event";
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:16px;color:#13201a;max-width:520px">
+    <p><strong>${esc(who)}</strong> (${esc(me.email)}) asked to be added to <strong>${esc(evName)}</strong>.</p>
+    <p>To add them: open <a href="${url.origin}/#director" style="color:#1f6b46">${esc(url.host)}</a> → Director → Events → Manage → Hitters, and find them under <strong>Logins</strong>.</p>
+    <p style="color:#5b6b62">You get one email per person for each event.</p></div>`;
+  const text = `${who} (${me.email}) asked to be added to ${evName}.\n\nTo add them: open ${url.origin}/#director → Director → Events → Manage → Hitters, and find them under Logins.\n\nYou get one email per person for each event.`;
+  let sent = false;
+  if (env.RESEND_API_KEY && env.DEV_SHOW_CODES !== "1") {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: env.FROM_EMAIL || `${app} <login@hitthegrid.app>`, to, subject: `${who} asked to be added to ${evName}`, html, text }),
+    });
+    if (!r.ok) { console.error("resend join", r.status, await r.text()); return; }   // try again on their next request
+    sent = true;
+  } else console.log("[dev] join request email to", to.join(", "), "-", text.split("\n")[0]);
+
+  // Remember it (only the live event's list is kept).
+  const rec = { [eid]: { ...seen, [me.id]: { at: Date.now(), sent } } };
+  const t = await nextStamp(env);
+  await env.DB.prepare(
+    "INSERT INTO docs(path,coll,data,updated_at,updated_by) VALUES('private/notified','private',?,?,?) " +
+    "ON CONFLICT(path) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at, updated_by=excluded.updated_by"
+  ).bind(JSON.stringify(rec), t, me.id).run();
+  await notifyHub(env, { now: t, docs: [{ p: "private/notified", d: rec, t }] });
 }
 
 // Strictly increasing timestamps so polling clients never miss a write.

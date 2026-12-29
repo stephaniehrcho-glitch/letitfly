@@ -72,6 +72,25 @@ async function view(u, code) {
   check(!!s.docs['archive/past1'] && !s.docs['archive/up1'], 'spectator: past events, no upcoming');
   check(!Object.keys(s.docs).some((p) => p.startsWith('joins/') || p.startsWith('private/')), 'spectator: no sign-in list or private data');
 
+  // "Request to be added" emails the directors once per person per event.
+  // (The dev server has no email service, so it records the request without sending.)
+  const notified = async () => ((await view(dir)).docs['private/notified'] || {}).eL || {};
+  const put = (u, path, data) => api(u, '/api/doc', { method: 'PUT', body: JSON.stringify({ path, data }) });
+  await put(out, 'joins/' + out.id, { at: Date.now() }); await new Promise((r) => setTimeout(r, 300));
+  const n1 = await notified();
+  check(!!n1[out.id], 'request email: sent when an outsider asks to be added');
+  await put(out, 'joins/' + out.id, { at: Date.now() }); await new Promise((r) => setTimeout(r, 300));
+  check((await notified())[out.id].at === n1[out.id].at, 'request email: not sent twice for the same person and event');
+  const inv = await signIn('invited@test.com');
+  await put(inv, 'joins/' + inv.id, { at: Date.now(), via: 'invite' }); await new Promise((r) => setTimeout(r, 300));
+  check(!(await notified())[inv.id], 'request email: not sent for invite-link sign-ins');
+  const linked = await signIn('linked@test.com');
+  await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: { [linked.id]: ['h2'] } } }) });
+  await put(linked, 'joins/' + linked.id, { at: Date.now() }); await new Promise((r) => setTimeout(r, 300));
+  check(!(await notified())[linked.id], 'request email: not sent for people already on the event');
+  check(!(await view(out)).docs['private/notified'], 'request email list: director only');
+  await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: {} } }) });
+
   // In the browser: the outsider sees the note, then the director adds them and
   // their screen switches to the live event without a reload.
   const b = await chromium.launch();
