@@ -802,7 +802,7 @@ function vTrackerLive(){const out=[];
     out.push(el("div",{class:"panel sec"},el("h2",{text:"No live event right now"}),
     el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
   // brackets first in match play
-  if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),el("span",{class:"muted small",text:`1 set × ${ev.mpBalls} balls per match · longer drive advances`})),S.brackets.map(divisionSection));
+  if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),el("span",{class:"muted small",text:`${ev.mpBalls} balls per match · longer drive advances`})),S.brackets.map(divisionSection));
     const t=S.ttab||"mp";
     out.push(el("div",{class:"subnav",role:"tablist","aria-label":"Tracker sections"},[["rr","Round Robin"],["mp","Match Play"]].map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.ttab=k;schedule();}},l)),
       !S.past&&pastEvents().length?el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();window.scrollTo(0,0);}},"Past events"):null));
@@ -863,7 +863,7 @@ function bracketCols(rounds,cardFn0,label,champ){const cardFn=m=>tagCard(cardFn0
   return cols;}
 function divisionSection(b){const {div,rounds,res,champ}=b;
   const seedOf=id=>{const i=div.seeds.indexOf(id);return i>=0?b.off+i+1:""};
-  const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · 1 set × "+EV().mpBalls,champ?champCard(div.name,champ):null);
+  const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · "+EV().mpBalls+" balls",champ?champCard(div.name,champ):null);
   return el("section",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:div.name+" division"}),el("span",{class:"muted small",text:shapeText(div.seeds.length,div.fill)})),
     rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},cols)):el("div",{class:"note",text:div.seeds.length===1?nameOf(div.seeds[0])+" is the only hitter in this division.":"No hitters in this division."}));}
 function matchCard(r,seedOf,ph){if(!r)return el("div",{class:"match"});
@@ -1042,7 +1042,7 @@ function matchSetsBox(h){const ev=EV(),hid=h.id,rd=rrDone(h.id),V=S.vault[S.me.i
   if(open&&slots>0&&filled(slots-1))grid.append(el("button",{class:"setbox addset","aria-label":"Add another match play set",onclick:()=>{S.aheadSlots[hid]=slots+1;schedule();}},el("span",{class:"plus",text:"+"}),el("span",{class:"small",text:"Add set "+(slots+1)})));
   if(!grid.childNodes.length)return el("div");
   return el("div",{class:"sec",style:"border-top:1px solid var(--line);padding-top:12px"},
-    el("div",{class:"sechead"},el("strong",{text:"Match play"}),el("span",{class:"muted small",text:`1 set × ${ev.mpBalls} balls each`})),
+    el("div",{class:"sechead"},el("strong",{text:"Match play"}),el("span",{class:"muted small",text:`${ev.mpBalls} balls each`})),
     open&&!rd?el("div",{class:"note warn small",text:`Match play sets open once all ${ev.rrSets} round robin sets are in.`+(ev.phase==="rr"?"":" Ask the director if one is missing.")}):null,
     ev.phase==="rr"&&open?el("p",{class:"muted small",style:"margin:0"},"Leaving before match play? Hit your sets now. Set 1 counts for your first match, set 2 if you advance, and so on. Each stays sealed until that opponent locks in."):null,
     grid);}
