@@ -147,20 +147,14 @@ svg.blines path{fill:none;stroke:var(--muted);stroke-width:1;opacity:.7}
 .champ{align-self:center;border:2px solid var(--mark);border-radius:10px;padding:10px 14px;background:var(--mark-soft);width:200px}
 .champ small{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .champ .cn{font-family:var(--f-display);font-size:22px;font-weight:800;text-transform:uppercase;overflow-wrap:anywhere}
-/* Division winner: the shield stands out beside a card in the division's
-   colour, with how the final was won (Stephanie, Dec 2026). The shields have
-   transparent backgrounds, so they sit on light or dark pages. */
-.dv-champ{--dvs:#4aa3e8;--dvt:#1f6fb5}.dv-comp{--dvs:#6cc04a;--dvt:#3d8a1f}.dv-cont{--dvs:#f0872a;--dvt:#c45f0a}.dv-chal{--dvs:#b8bec3;--dvt:#5f666b}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{--dvt:var(--dvs)}}
-:root[data-theme="dark"] .hero{--dvt:var(--dvs)}
-.champ.hero{display:flex;align-items:center;background:none;border:0;padding:0;box-shadow:none;width:max-content;max-width:440px}
-.hero .shield{height:120px;width:auto;flex:none;display:block;margin-right:-30px;position:relative;z-index:2;filter:drop-shadow(0 0 8px var(--dvs));animation:shglow 2.8s ease-in-out infinite}
-@keyframes shglow{0%,100%{filter:drop-shadow(0 0 5px var(--dvs))}50%{filter:drop-shadow(0 0 16px var(--dvs))}}
-@media (prefers-reduced-motion:reduce){.hero .shield{animation:none}}
-.hero .hc{position:relative;z-index:1;padding:12px 18px 12px 42px;border:2px solid var(--dvs);border-radius:12px;background:var(--panel);background:linear-gradient(90deg,color-mix(in srgb,var(--dvs) 30%,var(--panel)),var(--panel) 85%);box-shadow:0 0 20px -6px var(--dvs);min-width:0}
-.hero small{color:var(--dvt);font-weight:700}
-.hero .cn{font-size:24px;line-height:1.1;margin:2px 0}
-.hero .fs{font-size:12.5px;color:var(--muted)}
+/* Division winner card in the division's colour, with its shield. The shield
+   art has a black background, so the card is dark in light and dark mode. */
+.champ[class*="dv-"]{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;background:#000;color:#f2f6f3;border-color:var(--dvs);box-shadow:0 0 16px -4px var(--dvs)}
+.champ[class*="dv-"] small{color:var(--dvs)}
+.champ .shield{height:72px;width:auto;flex:none;display:block}
+/* Wide enough for the name on one line (it can stick out past the finals column). */
+.round>.champ[class*="dv-"]{right:auto;min-width:100%;width:max-content;max-width:340px}
+.dv-champ{--dvs:#4aa3e8}.dv-comp{--dvs:#6cc04a}.dv-cont{--dvs:#f0872a}.dv-chal{--dvs:#b8bec3}
 /* entry */
 .hcard{display:flex;flex-direction:column;gap:12px}
 .sets{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr))}
@@ -827,14 +821,11 @@ function projectedSection(){const ev=EV(),rows=ranking();if(!rows.length)return 
       return el("div",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:d.name}),el("span",{class:"muted small",text:shapeText(d.seeds.length,d.fill)})),
         rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},bracketCols(rounds,m=>matchCard(res[m.id],seedOf,ph),rd=>rd.label)))
         :el("div",{class:"note",text:d.seeds.length===1?(ph?ph(d.seeds[0]):nameOf(d.seeds[0]))+" is the only hitter in this division.":"No hitters in this division yet."}));}));}
-// Division winner: shield, name and how they won the final (Stephanie, Dec 2026).
-const SHIELD={"dv-champ":"champions","dv-comp":"competitors","dv-cont":"contender","dv-chal":"challenger"};
-function champCard(dname,hid,fin){const dc=divClass(dname),sh=SHIELD[dc];let how="";
-  if(fin&&(fin.a===hid||fin.b===hid)){const opp=fin.a===hid?fin.b:fin.a,me=fin.a===hid?fin.ea:fin.eb,them=fin.a===hid?fin.eb:fin.ea;
-    if(opp&&opp!=="BYE")how=typeof me?.v==="number"&&typeof them?.v==="number"?`Won the final ${fmt(me.v)} – ${fmt(them.v)} over ${nameOf(opp)}`:`Beat ${nameOf(opp)} in the final`;}
-  const card=el("div",{class:"hc"},el("small",{text:dname+" division winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid)),how?el("div",{class:"fs",text:how}):null);
-  if(!sh)return el("div",{class:"champ"},el("small",{text:dname+" winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid)));
-  return el("div",{class:"champ hero "+dc},el("img",{class:"shield",src:`/img/div-${sh}.webp`,alt:dname+" division",width:126,height:120}),card);}
+// Division winner card: the division's colour and shield (Stephanie, Dec 2026).
+const SHIELD={"dv-champ":["champions",154],"dv-comp":["competitors",182],"dv-cont":["contender",170],"dv-chal":["challenger",182]};
+function champCard(dname,hid){const dc=divClass(dname),sh=SHIELD[dc];
+  return el("div",{class:"champ "+dc},sh?el("img",{class:"shield",src:`/img/div-${sh[0]}.jpg`,alt:dname+" division",width:Math.round(sh[1]/2),height:72}):null,
+    el("div",{},el("small",{text:dname+" winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid))));}
 // Colour class for a division, by its name (any other name stays uncoloured).
 function divClass(name){const n=String(name||"").toLowerCase();
   return n.includes("champion")?"dv-champ":n.includes("competitor")?"dv-comp":n.includes("contender")?"dv-cont":n.includes("challenger")?"dv-chal":"";}
@@ -872,7 +863,7 @@ function bracketCols(rounds,cardFn0,label,champ){const cardFn=m=>tagCard(cardFn0
   return cols;}
 function divisionSection(b){const {div,rounds,res,champ}=b;
   const seedOf=id=>{const i=div.seeds.indexOf(id);return i>=0?b.off+i+1:""};
-  const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · 1 set × "+EV().mpBalls,champ?champCard(div.name,champ,rounds.length?res[rounds[rounds.length-1].matches[0].id]:null):null);
+  const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · 1 set × "+EV().mpBalls,champ?champCard(div.name,champ):null);
   return el("section",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:div.name+" division"}),el("span",{class:"muted small",text:shapeText(div.seeds.length,div.fill)})),
     rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},cols)):el("div",{class:"note",text:div.seeds.length===1?nameOf(div.seeds[0])+" is the only hitter in this division.":"No hitters in this division."}));}
 function matchCard(r,seedOf,ph){if(!r)return el("div",{class:"match"});
