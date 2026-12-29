@@ -117,6 +117,10 @@ tr.out td{opacity:.5}
 .rl strong{display:block;font-family:var(--f-display);font-size:16px;font-weight:800;letter-spacing:.06em}
 .rl span{display:block;font-size:10.5px;letter-spacing:.08em;color:#d4eadc}
 /* Match play: more room and a thin grey line between divisions (Stephanie, Dec 2026). */
+/* Event logo above the Tracker, sized up on computers. */
+.evlogo{display:flex;justify-content:center;margin:4px 0 10px}
+.evlogo img{height:140px;width:auto;display:block}
+@media (min-width:700px){.evlogo img{height:190px}}
 .sec.mp>.sec+.sec{margin-top:34px;padding-top:30px;border-top:1px solid #4b5652}
 .sec.mp>.sechead+.sec{margin-top:26px}
 .sec.mp>.sec>.sechead{margin-bottom:16px;flex-direction:column;align-items:flex-start;gap:4px}
@@ -290,6 +294,11 @@ button.solidbtn{background:var(--bad);color:var(--bg);border-color:var(--bad)}
 @media (max-width:560px){.brand h1{font-size:21px} nav.tabs{width:100%} nav.tabs a{flex:1;text-align:center;padding:7px 6px}}
 nav.tabs a.acct{font-size:12px;opacity:.6}
 @media (max-width:560px){nav.tabs a.acct{flex:0 0 auto}}
+/* Four or five tabs on one line on phones (Past Events joined the tabs, Dec 29).
+   The row scrolls sideways if a very narrow phone can't fit them all. */
+nav.tabs a{white-space:nowrap}
+@media (max-width:560px){nav.tabs{overflow-x:auto;scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none} nav.tabs a{flex:1 0 auto;font-size:12.5px;padding:7px 5px}}
+@media (max-width:360px){nav.tabs a{font-size:11.5px;padding:7px 3px}}
 .roles{display:grid;gap:10px;margin-top:4px}
 .rolebtn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:14px 16px;border-radius:10px;font-size:15px}
 .rolebtn strong{font-size:16px}.rolebtn span{font-weight:400;font-size:13px}
@@ -430,6 +439,13 @@ function defaultEvent(){const d=new Date();return{
 // letter changes, so names like "LeRoux" stay as typed. "x", "×" and "vs" stay lowercase.
 const TC_KEEP=new Set(["x","×","vs","vs."]);
 const tc=t=>String(t??"").split(/(\s+)/).map(w=>TC_KEEP.has(w)?w:w.replace(/(^|[(\["“\/-])([a-z])/g,(m,p,c)=>p+c.toUpperCase())).join("");
+// Event types and their logos (Stephanie, Dec 2026). Shown above the Tracker.
+// Events made before this have no type and count as the standard Z Long Drive event.
+const EVTYPES=[["zld","Z Long Drive Event"],["gauntlet","The Grid Gauntlet"],["botn","Battle Of The Nations"]];
+const evType=ev=>EVTYPES.some(t=>t[0]===ev?.type)?ev.type:"zld";
+const evTypeName=k=>(EVTYPES.find(t=>t[0]===k)||EVTYPES[0])[1];
+const typeSelect=(id,value,onchange)=>el("select",{id,"aria-label":"Event type",value:value||"zld",onchange},EVTYPES.map(([k,n])=>el("option",{value:k},n)));
+const evLogo=ev=>el("div",{class:"evlogo"},el("img",{src:`/img/logo-${evType(ev)}.webp`,alt:evTypeName(evType(ev)),width:160,height:160}));
 const EV=()=>S.event;
 const EK=()=>EV()?.eid?EV().eid+":":"";const nk=hid=>EK()+hid;
 function curKey(k){const p=EK();if(p)return k.startsWith(p)?k.slice(p.length):null;return k.includes(":")?null:k;}
@@ -761,13 +777,18 @@ function render(){const app=document.getElementById("app");const a=document.acti
 function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signedIn&&!S.spectate;const ev=gated?null:EV();document.getElementById("hdrName").textContent=ev?.name||"Hit The Grid";
   document.getElementById("hdrSub").textContent=ev?[ev.date?new Date(ev.date+"T12:00").toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"",evTime(ev,{local:true}),phaseName(ev.phase)].filter(Boolean).join(" · "):"Long Drive · Live Scoring";
   if(gated){document.getElementById("tabs").replaceChildren();return;}
-  if(!signedIn){document.getElementById("tabs").replaceChildren(
+  if(!signedIn){const inPast=S.pastOpen||!!S.past;document.getElementById("tabs").replaceChildren(
+    el("a",{href:"#tracker","aria-current":!inPast?"page":null,text:tc("Tracker"),onclick:e=>{e.preventDefault();openTab("tracker");}}),
+    pastEvents().length?el("a",{href:"#tracker","aria-current":inPast?"page":null,text:tc("Past events"),onclick:e=>{e.preventDefault();openTab("past");}}):null,
     el("a",{href:"#",class:"acct",text:tc("Leave event"),onclick:e=>{e.preventDefault();LIF.leaveEvent();S.spectate=false;S.role=null;LIF.role(null);location.hash="";location.reload();}}),
     el("a",{href:"#",class:"acct",text:tc("Sign in"),onclick:e=>{e.preventDefault();S.spectate=false;S.role=null;schedule();}}));return;}
-  const tabs=[["tracker","Tracker"],["enter","Enter scores"]];if(S.me.isOwner||S.noDb)tabs.push(["director","Director"]);
-  document.getElementById("tabs").replaceChildren(...tabs.map(([k,l])=>el("a",{href:"#"+k,"aria-current":(k==="enter"?S.enterOpen:!S.enterOpen&&view()===k)?"page":null,text:tc(l),onclick:e=>{e.preventDefault();goView(k);}})),
+  // Past Events sits with the other tabs (Stephanie, Dec 29); it opens the past events list on the Tracker.
+  const inPast=!S.enterOpen&&view()==="tracker"&&(S.pastOpen||!!S.past);
+  const tabs=[["tracker","Tracker"],["enter","Enter scores"]];if(pastEvents().length)tabs.push(["past","Past events"]);if(S.me.isOwner||S.noDb)tabs.push(["director","Director"]);
+  document.getElementById("tabs").replaceChildren(...tabs.map(([k,l])=>el("a",{href:"#"+(k==="past"?"tracker":k),"aria-current":(k==="enter"?S.enterOpen:k==="past"?inPast:k==="tracker"?!S.enterOpen&&view()==="tracker"&&!inPast:!S.enterOpen&&view()===k)?"page":null,text:tc(l),onclick:e=>{e.preventDefault();openTab(k);}})),
     S.me.id?el("a",{href:"#",class:"acct",text:tc("Sign out"),onclick:async e=>{e.preventDefault();try{await LIF.logout()}catch(x){}location.hash="#tracker";location.reload();}})
       :el("a",{href:"#enter",class:"acct",text:tc("Sign in"),onclick:e=>{e.preventDefault();goView("enter");}}));}
+function openTab(k){if(k==="past"){goView("tracker");S.pastOpen=true;schedule();return;}if(k==="tracker")S.pastOpen=false;goView(k);}
 const phaseName=p=>({setup:"Setup",rr:"Round Robin",match:"Match Play",final:"Complete"})[p]||"Setup";
 let lastIds="";function refreshProfiles(){if(!S.user)return;const ids=[...new Set([...Object.keys(S.joins),...Object.keys(EV()?.assign||{}),...Object.keys(S.rr),...Object.keys(S.commits),S.me.id].filter(Boolean))];
   const k=ids.sort().join(",");if(k===lastIds||!ids.length)return;lastIds=k;
@@ -808,21 +829,20 @@ function vTracker(){
   if(S.pastOpen&&!S.past)return pastList();
   if(S.past){const a=S.archive?.[S.past];if(a)return pastView(S.past,a);S.past=null;}
   return vTrackerLive();}
-function vTrackerLive(){const out=[];
+function vTrackerLive(){const out=[];if(EV())out.push(evLogo(EV()));
   if(S.modal&&S.modal.startsWith("enter:")&&S.me.isOwner&&EV()){const h=hitter(S.modal.slice(6));if(h)out.push(enterSheet(h));}
   if(S.noDb)out.push(el("div",{class:"note warn"},"Live event data loads on the published page. Open the Director tab to test how any field size splits into divisions and brackets."));
   if(S.stale)out.push(el("div",{class:"note warn"},"Can't reach the live event data yet. What you see may be out of date."));
   const ev=EV();
-  if(!ev){if(!S.past&&pastEvents().length)out.push(el("div",{class:"subnav"},el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();}},tc("Past events"))));
+  if(!ev){
     out.push(el("div",{class:"panel sec"},el("h2",{text:tc("No live event right now")}),
     el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
   // brackets first in match play
   if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:tc("Match Play")}),el("span",{class:"muted small",text:tc(`1 Set x ${ev.mpBalls} Balls Per Match - Longest Drive Advances`)})),S.brackets.map(divisionSection));
     const t=S.ttab||"mp";
     out.push(el("div",{class:"subnav",role:"tablist","aria-label":"Tracker sections"},[["rr","Round Robin"],["mp","Match Play"]].map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.ttab=k;schedule();}},tc(l))),
-      !S.past&&pastEvents().length?el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();window.scrollTo(0,0);}},tc("Past events")):null));
+      null));
     out.push(t==="rr"?standings():mpSec());return out;}
-  if(!S.past&&pastEvents().length)out.push(el("div",{class:"subnav"},el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();window.scrollTo(0,0);}},tc("Past events"))));
   out.push(standings());
   if(!ev.seeding)out.push(projectedSection());
   return out;}
@@ -1379,7 +1399,7 @@ function settingsSection(){const ev=EV();
     el("select",{id:"df_"+d.id,"aria-label":"Extra hitters",value:d.fill,onchange:e=>saveEvent(x=>x.divisions[i].fill=e.target.value,`${d.name}: ${e.target.value==="bye"?"byes":"play-ins"}`)},el("option",{value:"playin"},"Play-ins"),el("option",{value:"bye"},"Byes")),
     el("button",{class:"ghost","aria-label":"Remove division",disabled:ev.divisions.length<2,onclick:()=>saveEvent(x=>x.divisions.splice(i,1),`Removed division ${d.name}`)},tc("Remove"))));
   return [el("section",{class:"panel sec"},el("h2",{text:tc("Event details")}),
-    el("div",{class:"grid"},txt("name","Event name"),txt("date","Date","date"),txt("time","Start time","time"),
+    el("div",{class:"grid"},txt("name","Event name"),el("label",{class:"f"},tc("Event type"),typeSelect("s_type",evType(ev),e=>saveEvent(x=>x.type=e.target.value,`Event type: ${evTypeName(e.target.value)}`))),txt("date","Date","date"),txt("time","Start time","time"),
       el("label",{class:"f"},tc("Time zone"),tzSelect("s_tz",ev.tz||"",e=>saveEvent(x=>x.tz=e.target.value,`Time zone: ${tzLabel(e.target.value)}`))),txt("venue","Location")),facilityTimesNote(ev),el("div",{class:"grid"},
       num("rrSets","Round robin sets",1,8),num("balls","Balls per set",1,12),num("mpBalls","Match play balls",1,12))),
     el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Divisions")}),el("span",{class:"chip",text:tc(ev.divisions.length+" division"+(ev.divisions.length===1?"":"s"))})),
@@ -1889,14 +1909,14 @@ function pastOpenPref(v){try{if(v!==undefined)localStorage.setItem("htg_past_ope
 // Pop-ups: add a new event, or edit an event's details.
 function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModal=null;S.evDraft=null;schedule();};
   const isNew=M.kind==="new",src=isNew?null:(M.id?S.archive?.[M.id]?.event:S._event);if(!isNew&&!src){S.evModal=null;return null;}
-  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",date:todayStr(),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||""}:{name:src.name||"",date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||""});
+  const D=S.evDraft=S.evDraft||(isNew?{name:"Satellite League Event",type:"zld",date:todayStr(),time:"",tz:S._event?.tz||myTZ,venue:S._event?.venue||""}:{name:src.name||"",type:evType(src),date:src.date||"",time:src.time||"",tz:src.tz||"",venue:src.venue||""});
   const f=(k,label,type)=>el("label",{class:"f"},tc(label),el("input",{id:"em_"+k,type:type||"text",value:D[k]||"",oninput:e=>D[k]=e.target.value,onchange:()=>{if(k==="date"||k==="time")schedule();}}));
   const save=async()=>{if(S.evBusy)return;const season=seasonOfEvent({date:D.date});
-    const patch={name:D.name.trim(),date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim()};
+    const patch={name:D.name.trim(),type:D.type||"zld",date:D.date,time:D.time,tz:D.tz||"",venue:D.venue.trim()};
     if(patch.time&&!patch.tz)return toast("Choose the time zone for the start time");if(!patch.name)return toast("The event needs a name");
     S.evBusy=true;schedule();
     try{if(isNew){const id=await addUpcoming(patch);if(curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);S.evModal=null;S.evDraft=null;openSetup(id);toast("Added to Upcoming events. Set the format and roster here. It isn't live yet.");}
-      else{const ch={};for(const k in patch)if((src[k]||"")!==patch[k])ch[k]=patch[k];if(Object.keys(ch).length)await saveDetails(M.id||null,ch);if(ch.date&&curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);}
+      else{const ch={};for(const k in patch)if((k==="type"?evType(src):(src[k]||""))!==patch[k])ch[k]=patch[k];if(Object.keys(ch).length)await saveDetails(M.id||null,ch);if(ch.date&&curSeason()!==ALLSEASONS)setSeason(season||NOSEASON);}
       S.evModal=null;S.evDraft=null;}
     catch(e){toast("Couldn't save: "+(e?.message||"error"));}
     S.evBusy=false;schedule();};
@@ -1904,7 +1924,7 @@ function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModa
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"emh",style:"max-width:460px"},
       el("h2",{id:"emh",text:tc(isNew?"Add new event":"Event details")}),
       !isNew&&M.id?el("p",{class:"muted small",style:"margin:0"},(src.phase==="final"?"Past event.":"Not live.")+" Changes save to this event only and are logged."):null,
-      el("div",{class:"grid"},f("name","Event name"),f("date","Date","date"),f("time","Start time","time"),
+      el("div",{class:"grid"},f("name","Event name"),el("label",{class:"f"},tc("Event type"),typeSelect("em_type",D.type,e=>{D.type=e.target.value;})),f("date","Date","date"),f("time","Start time","time"),
         el("label",{class:"f"},tc("Time zone"),tzSelect("em_tz",D.tz,e=>{D.tz=e.target.value;schedule();})),f("venue","Location"),
         null),
       (n=>el("p",{class:"small",style:"margin:0",id:"em_seasonline"},"Season: ",n?el("strong",{text:n}):el("span",{class:"warntext",text:"no season covers this date"}),
@@ -2008,7 +2028,7 @@ function tzSelect(id,value,onchange){const all=(()=>{try{return Intl.supportedVa
 /* ---------- event details for any event ---------- */
 const timeText=t=>{if(!t)return"";const [h,m]=t.split(":").map(Number);if(isNaN(h))return t;return new Date(2000,0,1,h,m||0).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});};
 // Saves name/date/time/location for the live event (id null) or a past event.
-async function saveDetails(id,patch){const label=Object.entries(patch).map(([k,v])=>`${{name:"name",date:"date",time:"start time",tz:"time zone",venue:"location",season:"season"}[k]||k} → ${(k==="tz"&&v?tzLabel(v):v)||"(blank)"}`).join(", ");
+async function saveDetails(id,patch){const label=Object.entries(patch).map(([k,v])=>`${{name:"name",type:"event type",date:"date",time:"start time",tz:"time zone",venue:"location",season:"season"}[k]||k} → ${(k==="tz"&&v?tzLabel(v):k==="type"?evTypeName(v):v)||"(blank)"}`).join(", ");
   if(!id)return saveEvent(e=>Object.assign(e,patch),"Event details: "+label);
   const arc=clone(S.archive[id]);Object.assign(arc.event,patch);arc.editedAt=Date.now();S.archive[id]=arc;schedule();
   try{await write("archive/"+id,arc);const L=clone(S._admin)||{};L.log=[{at:Date.now(),t:`“${arc.event.name}”: details ${label}`,ev:S._event?.eid||""}].concat(L.log||[]).slice(0,300);S._admin=L;await write("admin/state",L);toast("Saved");}
