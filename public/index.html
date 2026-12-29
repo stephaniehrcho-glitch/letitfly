@@ -1,6 +1,9 @@
 <!doctype html>
-<html lang="en">
+<!-- Always dark (Stephanie, Dec 2026): data-theme="dark" picks the dark colours on every device. -->
+<html lang="en" data-theme="dark">
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a110d">
 <title>Hit The Grid</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -297,6 +300,10 @@ nav.tabs a.acct{font-size:12px;opacity:.6}
 .ptable td.box{min-width:58px;height:22px}.pmuted{color:#555;font-size:11px}
 .pmatch{max-width:520px;break-inside:avoid}
 @media print{
+  /* Paper stays light even though the screen is always dark. */
+  :root[data-theme="dark"]{--bg:#ffffff; --panel:#ffffff; --panel2:#f6f8f5; --ink:#13201a; --muted:#5b6b62; --line:#d5ddd6;
+    --accent:#1c6b45; --accent-ink:#ffffff; --accent-soft:#dcefe3; --mark:#c98a00; --mark-soft:#fbf0d2;
+    --bad:#b3261e; --bad-soft:#fbe3e1; --band:#13241b; --band-ink:#eaf3ec; color-scheme:light}
   body.printing{background:#fff!important}
   body.printing header.band,body.printing .noprint,body.printing #toast{display:none!important}
   body.printing main.wrap{max-width:none;padding:0}
