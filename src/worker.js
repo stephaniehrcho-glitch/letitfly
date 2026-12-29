@@ -270,27 +270,110 @@ async function currentUser(req, env) {
   return user;
 }
 
-/* ---------- documents ---------- */
+/* ---------- who sees which event ---------- */
 
-// Who may see a document, for a live-connection viewer {role, uid}.
-function visibleTo(path, v) {
-  const [coll, id] = path.split("/");
-  if (v.role === "owner") return true;
-  if (v.role === "spect") return SPECTATOR_READ.has(coll);
-  if (coll === FEEDBACK) return v.role === "reviewer";
-  if (v.role === "reviewer" && OWNER_READ.has(coll)) return true;
-  if (OWNER_READ.has(coll)) return false;
-  if (coll === "vault") return id === v.uid;
-  return true;
+// Stephanie's rule (Dec 2026):
+// - Hitters and scorekeepers see the live event only if they're on it.
+// - Everyone signed in, and spectators with the code, can browse past
+//   (completed) events.
+// - Upcoming events and the director's log are for the director (and reviewers).
+// - Spectators with the current code still watch the live Tracker.
+// This is enforced here, on the server, so hidden data is never sent to the
+// phone at all (hiding it only on screen wouldn't be enough).
+
+const viewerOf = (me, env) => ({
+  role: isOwnerEmail(env, me.email) ? "owner" : isReviewerEmail(env, me.email) ? "reviewer" : "user",
+  uid: me.id, email: normEmail(me.email),
+});
+
+// What we need to decide access: the live event, the email lists that link
+// people to it, and which archived events are complete (past).
+async function loadAccessCtx(env) {
+  const get = async (p) => {
+    const r = await env.DB.prepare("SELECT data FROM docs WHERE path=?").bind(p).first();
+    return r && r.data ? JSON.parse(r.data) : null;
+  };
+  const [ev, lib, priv] = [await get("event/main"), await get("private/library"), await get("private/hitters")];
+  const rs = await env.DB.prepare(
+    "SELECT path, json_extract(data,'$.event.phase') AS ph, json_extract(data,'$.event.eid') AS eid FROM docs WHERE coll='archive' AND data IS NOT NULL"
+  ).all();
+  const pastPaths = new Set(), pastEids = new Set();
+  for (const r of rs.results || []) if (r.ph === "final") { pastPaths.add(r.path); pastEids.add(r.eid || ""); }
+  return { ev, lib, priv, pastPaths, pastEids };
 }
-function canRead(path, me, env) {
-  const [coll, id] = path.split("/");
-  const owner = me && isOwnerEmail(env, me.email), reviewer = me && isReviewerEmail(env, me.email);
-  if (coll === FEEDBACK) return owner || reviewer;
-  if (OWNER_READ.has(coll)) return owner || reviewer;
-  if (coll === "vault") return owner || (me && id === me.id);
-  return true;
+
+// Is this viewer on the live event? "full" (director/reviewer), "on", "off"
+// (signed in but not on it), or "none" (no live event).
+function liveState(v, c) {
+  if (v.role === "owner" || v.role === "reviewer") return "full";
+  const ev = c.ev;
+  if (!ev) return "none";
+  if (v.role === "spect") return "on";
+  if (ev.ownerId && ev.ownerId === v.uid) return "on";
+  const a = (ev.assign || {})[v.uid];
+  if (Array.isArray(a) && a.some((x) => x !== "noself")) return "on";
+  // Not linked yet, but their email belongs to a hitter on the roster, or to an
+  // invited scorekeeper. The director's screen links them automatically; this
+  // lets them in straight away instead of waiting for that.
+  const em = v.email;
+  if (em) {
+    const ids = new Set((ev.hitters || []).map((h) => h.id));
+    const lh = (c.lib && c.lib.hitters) || {}, old = (c.priv && c.priv.emails) || {};
+    for (const hid of ids) if (normEmail((lh[hid] && lh[hid].email) || old[hid]) === em) return "on";
+    if (Object.keys((c.lib && c.lib.scorerInvites) || {}).some((k) => normEmail(k) === em)) return "on";
+  }
+  return "off";
 }
+// Sent with every sync so the phone notices when its access changes (for
+// example the director adds them to the event) and reloads everything.
+const accessKey = (v, c) => liveState(v, c) + ":" + ((c.ev && c.ev.eid) || "");
+
+// Entry documents (rr, commits, reveals) hold one person's entries for every
+// event, keyed "<event id>:<hitter or match>". Keep only the events this viewer
+// may see. Keys with no event id belong to an event that has none ("").
+const ENTRY_COLLS = new Set(["rr", "commits", "reveals"]);
+function pruneEntries(d, ok) {
+  if (!d || typeof d !== "object") return d;
+  const out = {};
+  for (const [f, val] of Object.entries(d)) {
+    if (!val || typeof val !== "object" || Array.isArray(val)) { out[f] = val; continue; }
+    const keep = {};
+    for (const [k, x] of Object.entries(val)) { const i = k.indexOf(":"); if (ok(i < 0 ? "" : k.slice(0, i))) keep[k] = x; }
+    out[f] = keep;
+  }
+  return out;
+}
+// The director's log (and undo history) stay with the director.
+function stripAdmin(a) {
+  if (!a || typeof a !== "object") return a;
+  const { log, undo, ...rest } = a;
+  return rest;
+}
+
+// The version of a document this viewer gets: the data (possibly trimmed),
+// null (tell them it's gone), or undefined (send nothing).
+function shapeFor(path, d, v, c) {
+  const [coll, id] = path.split("/");
+  if (v.role === "owner") return d;
+  if (coll === FEEDBACK) return v.role === "reviewer" ? d : undefined;
+  if (OWNER_READ.has(coll)) return v.role === "reviewer" ? d : undefined;
+  if (coll === "vault") return v.role === "reviewer" || id === v.uid ? d : undefined;
+  if (v.role === "reviewer") return d;
+  if (v.role === "spect" && !SPECTATOR_READ.has(coll)) return undefined;
+  const live = liveState(v, c) === "on";
+  if (coll === "archive") return c.pastPaths.has(path) && d ? { ...d, admin: stripAdmin(d.admin) } : null;
+  if (d == null) return live || coll === "joins" ? d : undefined;
+  if (coll === "event") return live ? d : undefined;
+  if (coll === "admin") return live ? stripAdmin(d) : undefined;
+  if (coll === "joins") return id === v.uid ? d : undefined;
+  if (ENTRY_COLLS.has(coll)) {
+    const liveEid = (c.ev && c.ev.eid) || "";
+    return pruneEntries(d, (eid) => c.pastEids.has(eid) || (live && eid === liveEid));
+  }
+  return d;
+}
+
+/* ---------- documents ---------- */
 function canWrite(path, me, env) {
   if (!me) return false;
   if (isOwnerEmail(env, me.email)) return true;
@@ -315,14 +398,16 @@ async function sync(env, me, url) {
   }
   const since = Math.max(0, Number(url.searchParams.get("since")) || 0);
   const now = Date.now();
+  const v = spectator ? { role: "spect" } : viewerOf(me, env);
+  const c = await loadAccessCtx(env);
   const rs = await env.DB.prepare("SELECT path,data,updated_at FROM docs WHERE updated_at>? ORDER BY updated_at")
     .bind(since).all();
   const docs = [];
   for (const r of rs.results || []) {
-    if (spectator ? !SPECTATOR_READ.has(r.path.split("/")[0]) : !canRead(r.path, me, env)) continue;
-    docs.push({ p: r.path, d: r.data == null ? null : JSON.parse(r.data), t: r.updated_at });
+    const d = shapeFor(r.path, r.data == null ? null : JSON.parse(r.data), v, c);
+    if (d !== undefined) docs.push({ p: r.path, d, t: r.updated_at });
   }
-  return json({ now, docs, me: me ? publicMe(me, env) : null, spectator });
+  return json({ now, docs, me: me ? publicMe(me, env) : null, spectator, acc: accessKey(v, c) });
 }
 
 async function writeDoc(req, env, me, url, later) {
@@ -477,7 +562,7 @@ async function backup(env, me) {
 async function live(req, env, me, url) {
   if (req.headers.get("Upgrade") !== "websocket") return json({ error: "Expected a WebSocket" }, 426);
   let att;
-  if (me) att = { role: isOwnerEmail(env, me.email) ? "owner" : isReviewerEmail(env, me.email) ? "reviewer" : "user", uid: me.id };
+  if (me) att = viewerOf(me, env);
   else {
     const code = normCode(url.searchParams.get("code"));
     const ev = code ? await env.DB.prepare("SELECT data FROM docs WHERE path='event/main'").first() : null;
@@ -517,15 +602,28 @@ export class Hub {
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === "/notify") {
-      this.broadcast(await req.json());
+      await this.broadcast(await req.json());
       return new Response("ok");
     }
     return new Response("Not found", { status: 404 });
   }
 
-  // Sends each connected viewer only the changes they're allowed to see.
-  broadcast(msg) {
+  // Access rules need the live event, the email lists and which archived events
+  // are complete. Kept here between changes, and reloaded whenever one of those
+  // documents changes (or after the hub has been asleep).
+  async accessCtx(docs) {
+    const affects = (p) => p === "event/main" || p.startsWith("private/") || p.startsWith("archive/");
+    if (!this.actx || docs.some((d) => affects(d.p))) this.actx = await loadAccessCtx(this.env);
+    return this.actx;
+  }
+
+  // Sends each connected viewer only the changes they're allowed to see, trimmed
+  // for them. If a change alters what someone may see (say the director adds
+  // them to the event), tells their phone to reload everything.
+  async broadcast(msg) {
     const docs = msg.docs || [];
+    let c = null;
+    try { c = await this.accessCtx(docs); } catch (e) { console.error("access", e); }
     for (const ws of this.ctx.getWebSockets()) {
       let v = {};
       try { v = ws.deserializeAttachment() || {}; } catch {}
@@ -533,8 +631,17 @@ export class Hub {
       if (v.role === "spect" && msg.eventCode !== undefined && normCode(msg.eventCode) !== v.code) {
         send(ws, { type: "codeinvalid" }); close(ws); continue;
       }
-      const mine = docs.filter((d) => visibleTo(d.p, v));
-      if (mine.length) send(ws, { type: "docs", now: msg.now, docs: mine });
+      // Without the access details, send nothing; the phone's regular check
+      // catches up a moment later.
+      if (!c) continue;
+      const acc = accessKey(v, c);
+      if (v.acc !== acc) {
+        send(ws, { type: "acc", acc });
+        try { ws.serializeAttachment({ ...v, acc }); } catch {}
+      }
+      const mine = [];
+      for (const d of docs) { const x = shapeFor(d.p, d.d, v, c); if (x !== undefined) mine.push({ ...d, d: x }); }
+      if (mine.length) send(ws, { type: "docs", now: msg.now, docs: mine, acc });
     }
   }
 

@@ -35,6 +35,7 @@ Push to `main` and GitHub Actions deploys in about a minute. Check with `gh run 
 node tools/devserver.mjs                     # http://localhost:8787, in-memory data
 npm i -D playwright && npx playwright install chromium
 node tools/smoke-test.cjs                    # walks Director tabs + phone pop-up, fails on page errors
+node tools/access-test.cjs                   # who sees which event (restart the server first)
 ```
 
 - The dev server shows sign-in codes on screen, and `/api/invite` returns the links in its response instead of emailing them (the app stores them on `window.htgDevLinks`).
@@ -53,6 +54,7 @@ node tools/smoke-test.cjs                    # walks Director tabs + phone pop-u
 | Hitter / scorekeeper | any email, by sign-in code or invite link | Writes their own `rr/<uid>`, `commits/<uid>`, `reveals/<uid>`, `vault/<uid>`, `joins/<uid>`. What they may enter for is set in `event.assign[uid]`. |
 | Spectator | event code (e.g. `Dec12-2026-1`) or `/?event=CODE` | Reads `event`, `admin`, `rr`, `commits`, `reveals`, `archive` only. |
 
+- **Who sees which event** (Stephanie, Dec 2026; `shapeFor()` / `liveState()` in `src/worker.js`, applied to `/api/sync` and every live push): hitters and scorekeepers get the live event only if they're on it (`event.assign`, the event owner, a roster hitter's library email, or a scorekeeper invite email). Everyone signed in, and spectators, get **past** events (archive with phase `final`) and only those events' entries inside `rr`/`commits`/`reveals`. Upcoming events, the director's log and undo history (`admin.log`, `admin.undo`) and other people's `joins` go to the director and reviewers only. People not on the live event see "You're not on the current event" with a "Request to be added" button. Each sync carries an access key (`acc`); when it changes, the phone drops its copy and reloads everything (`setAcc()` in `runtime.js`). Test with `node tools/access-test.cjs`.
 - Sessions are an HttpOnly cookie that slides for 60 days.
 - **Go live** calls `/api/auth/signout-others`. That signs everyone out except directors and reviewers, and deletes all invite links.
 - Linking: a signed-in user whose email matches a hitter's library email is linked to that hitter automatically (`autoLink()`). By default a linked hitter can enter for everyone at their facility. The `noself` flag limits them to their own scores.

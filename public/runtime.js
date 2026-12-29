@@ -152,6 +152,23 @@
     } else if (changed.length) notify(changed);
   }
 
+  // What this person may see (from the server, e.g. "on:<event>", "off:<event>").
+  // When it changes, for example the director adds them to the live event,
+  // drop everything and load it again, since earlier syncs left things out.
+  let acc = null;
+  function setAcc(a) {
+    if (a == null || a === acc) return false;
+    const was = acc; acc = a;
+    window.dispatchEvent(new CustomEvent("htg-access", { detail: a }));
+    if (was === null) return false;
+    const skip = pendingPaths(), gone = [];
+    for (const p of [...store.keys()]) if (!skip.has(p)) { store.delete(p); gone.push(p); }
+    since = 0;
+    if (gone.length) notify(gone);
+    clearTimeout(polling); polling = setTimeout(poll, 0);
+    return true;
+  }
+
   function codeInvalid(msg) {
     code = null; ls.set("htg_code", null);
     window.dispatchEvent(new CustomEvent("htg-code-invalid", { detail: msg }));
@@ -164,6 +181,7 @@
       // Small overlap so a write landing at the same moment is never skipped.
       const j = await api("/api/sync?since=" + Math.max(0, since - 2000) + (code ? "&code=" + encodeURIComponent(code) : ""));
       if (me && !j.me && !j.spectator) return signedOutElsewhere();
+      if (setAcc(j.acc)) return;              // access changed: a full reload is on its way
       apply(j.docs, j.now);
       setStatus({ online: true });
       if (outbox.length) flush();
@@ -195,7 +213,8 @@
     sock.onmessage = (ev) => {
       if (ev.data === "pong") return;
       let m; try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.type === "docs") apply(m.docs, m.now);
+      if (m.type === "acc") setAcc(m.acc);
+      else if (m.type === "docs") { if (!setAcc(m.acc)) apply(m.docs, m.now); }
       else if (m.type === "signedout") signedOutElsewhere();
       else if (m.type === "codeinvalid") codeInvalid("That event code isn't active any more.");
     };
@@ -283,6 +302,9 @@
     signOutOthers: () => api("/api/auth/signout-others", { method: "POST" }),
     sendInvites: (event, people) => api("/api/invite", { method: "POST", body: JSON.stringify({ event, people }) }),
     getCode: () => code,
+    // "full" (director/reviewer), "on" (on the live event), "off" (signed in,
+    // not on it), "none" (no live event), or null before the first sync.
+    access: () => (acc ? acc.split(":")[0] : null),
     // Checks a spectator code against the server, then remembers it on this device.
     useCode: async (c) => {
       const clean = String(c || "").trim();
