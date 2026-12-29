@@ -78,16 +78,18 @@ async function view(u, code) {
   const notified = async () => ((await view(dir)).docs['private/notified'] || {}).eL || {};
   const put = (u, path, data) => api(u, '/api/doc', { method: 'PUT', body: JSON.stringify({ path, data }) });
   await put(out, 'joins/' + out.id, { at: Date.now() }); await new Promise((r) => setTimeout(r, 300));
+  check(!(await notified())[out.id], 'request email: a sign-in record alone sends nothing');
+  await put(out, 'joins/' + out.id, { at: Date.now(), req: 'eL' }); await new Promise((r) => setTimeout(r, 300));
   const n1 = await notified();
   check(!!n1[out.id], 'request email: sent when an outsider asks to be added');
-  await put(out, 'joins/' + out.id, { at: Date.now() }); await new Promise((r) => setTimeout(r, 300));
+  await put(out, 'joins/' + out.id, { at: Date.now(), req: 'eL' }); await new Promise((r) => setTimeout(r, 300));
   check((await notified())[out.id].at === n1[out.id].at, 'request email: not sent twice for the same person and event');
   const inv = await signIn('invited@test.com');
   await put(inv, 'joins/' + inv.id, { at: Date.now(), via: 'invite' }); await new Promise((r) => setTimeout(r, 300));
   check(!(await notified())[inv.id], 'request email: not sent for invite-link sign-ins');
   const linked = await signIn('linked@test.com');
   await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: { [linked.id]: ['h2'] } } }) });
-  await put(linked, 'joins/' + linked.id, { at: Date.now() }); await new Promise((r) => setTimeout(r, 300));
+  await put(linked, 'joins/' + linked.id, { at: Date.now(), req: 'eL' }); await new Promise((r) => setTimeout(r, 300));
   check(!(await notified())[linked.id], 'request email: not sent for people already on the event');
   check(!(await view(out)).docs['private/notified'], 'request email list: director only');
   await api(dir, '/api/doc', { method: 'PUT', body: JSON.stringify({ path: 'event/main', data: { ...ev, assign: {} } }) });
@@ -97,6 +99,7 @@ async function view(u, code) {
   // non-hitters to the Tracker. Once the director adds them, their entry box
   // appears without a reload.
   const ph = await signIn('phone@test.com');
+  await put(ph, 'joins/' + ph.id, { at: Date.now(), via: 'invite' });   // e.g. opened an invite link earlier
   const b = await chromium.launch();
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
   await ctx.addCookies([{ name: 'lif_s', value: ph.cookie.split('=')[1], domain: 'localhost', path: '/' }]);

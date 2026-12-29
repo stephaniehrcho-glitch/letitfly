@@ -861,12 +861,14 @@ function vEnter(){const ev=EV(),out=[];
   if(!ev)return msg("The director hasn't set up this event yet.");
   const mine=ev.hitters.filter(h=>assigned(S.me.id,h.id)).map(h=>h.id);
   const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed in as ",el("strong",{text:meP?.name||"you"}),meP?.email?" · "+meP.email:""));
-  if(!mine.length){const joined=!!S.joins[S.me.id];
+  // "Request sent" only after they tapped the button for this event. A joins
+  // record alone (from opening an invite link, or a past event) isn't a request.
+  if(!mine.length){const joined=S.joins[S.me.id]?.req===(ev.eid||"");
     // Not linked to any hitter yet. A request only goes to the directors (and
     // emails them) when they tap the button; opening this pop-up sends nothing.
     out.push(el("div",{class:"panel sec"},el("h3",{text:joined?"Request sent":"Hitting in this event?"}),
       el("p",{class:"muted",style:"margin:0"},joined?"The director has your request. Once they add you, your entry boxes show up here.":"Tap the button and the director will add you. Your entry boxes show up here once they do."),
-      joined?null:el("div",{class:"row"},el("button",{class:"primary",disabled:S.busy,onclick:async()=>{S.busy=true;schedule();try{await write("joins/"+S.me.id,{at:Date.now()});S.joins[S.me.id]={at:Date.now()};toast("Request sent");}catch(e){toast("Couldn't send. Check your connection and try again.")}S.busy=false;schedule();}},"Request to be a hitter"))),
+      joined?null:el("div",{class:"row"},el("button",{class:"primary",disabled:S.busy,onclick:async()=>{S.busy=true;schedule();try{const j=Object.assign({},S.joins[S.me.id],{at:Date.now(),req:ev.eid||""});await write("joins/"+S.me.id,j);S.joins[S.me.id]=j;toast("Request sent");}catch(e){toast("Couldn't send. Check your connection and try again.")}S.busy=false;schedule();}},"Request to be a hitter"))),
       el("div",{class:"panel sec"},el("h3",{text:"Not hitting in this event?"}),
         el("p",{class:"muted",style:"margin:0"},"Follow the scoring live from the Tracker tab!"),
         el("div",{class:"row"},el("button",{onclick:()=>goView("tracker")},"Go to the Tracker"))));

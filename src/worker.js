@@ -445,7 +445,8 @@ async function writeDoc(req, env, me, url, later) {
 // already on the roster). Who's been emailed is kept in private/notified
 // (director-only), for the live event only.
 async function emailJoinRequest(env, me, join, url) {
-  if (join.via === "invite") return;
+  // Only the "Request to be a hitter" button sets req (to the live event's id).
+  if (typeof join.req !== "string") return;
   const getDoc = async (p) => {
     const r = await env.DB.prepare("SELECT data FROM docs WHERE path=?").bind(p).first();
     return r && r.data ? JSON.parse(r.data) : null;
@@ -455,6 +456,7 @@ async function emailJoinRequest(env, me, join, url) {
   const a = (ev.assign || {})[me.id];
   if (Array.isArray(a) && a.some((x) => x !== "noself")) return;
   const eid = ev.eid || "";
+  if (join.req !== eid) return;   // a request for an event that's no longer live
   const old = (await getDoc("private/notified")) || {};
   const seen = old[eid] || {};
   if (seen[me.id]) return;
