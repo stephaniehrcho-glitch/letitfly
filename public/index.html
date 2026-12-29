@@ -913,7 +913,7 @@ function vEnter(){const ev=EV(),out=[];
   if(S.canWrite===false)return msg("You have view-only access to this event. Ask the director to give you Contributor access so you can enter scores.");
   if(!ev)return msg("The director hasn't set up this event yet.");
   const mine=ev.hitters.filter(h=>assigned(S.me.id,h.id)).map(h=>h.id);
-  const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed in as ",el("strong",{text:meP?.name||"you"}),meP?.email?" · "+meP.email:""));
+  const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed In As ",el("strong",{text:meP?.name||"You"}),meP?.email?" · "+meP.email:""));
   // "Request sent" only after they tapped the button for this event. A joins
   // record alone (from opening an invite link, or a past event) isn't a request.
   if(!mine.length){const joined=S.joins[S.me.id]?.req===(ev.eid||"");
@@ -931,7 +931,7 @@ function vEnter(){const ev=EV(),out=[];
   const todo=rows.filter(r=>r.sm.act).length;
   out.push(el("div",{class:"sechead"},el("span",{class:"muted small",text:tc(tip)}),todo?el("span",{class:"chip mark",text:tc(todo+" to enter")}):null));
   out.push(el("div",{class:"elist"},rows.map(({h,sm})=>el("button",{class:"erow"+(sm.act?" act":"")+(h.status==="withdrawn"?" out":""),onclick:()=>{S.modal="enter:"+h.id;S.confirm=null;schedule();}},
-    el("span",{class:"rmain"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:sm.t})),
+    el("span",{class:"rmain"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:tc(sm.t)})),
     sm.act?el("span",{class:"ecta",text:sm.cta||"Enter"}):el("span",{class:"echev","aria-hidden":"true",text:"›"})))));
   if(mine.length>1){const sites=[...new Set(mine.map(x=>hitter(x)?.site).filter(Boolean))];if(sites.length)out.push(el("p",{class:"muted small",style:"margin:0",text:`You can enter for everyone at ${sites.join(", ")}. The first number submitted for a hitter counts.`}));}
 
@@ -1154,7 +1154,7 @@ function progressTracker(){const ev=EV(),ph=["setup","rr","match","final"],ix=Ma
     el("div",{class:"rail"},el("div",{class:"fill"})),
     el("ol",{class:"steps"},labels.map((l,i)=>el("li",{class:"step"+(i<ix||ix===3?" done":i===ix?" now":"")},
       el("span",{class:"dot","aria-hidden":"true"},i<ix||ix===3?"✓":i===ix?"":String(i+1)),
-      el("strong",{text:l}),el("span",{class:"cap",text:caps[i]})))));}
+      el("strong",{text:tc(l)}),el("span",{class:"cap",text:tc(caps[i])})))));}
 function linkedTo(hid){const out=[];for(const [u,a] of Object.entries(EV()?.assign||{}))if(idOf(a)===hid)out.push(u);return out;}
 function hittersAt(site){return(EV()?.hitters||[]).filter(h=>h.site===site);}
 const emailOf=hid=>S.lib?.hitters?.[hid]?.email||S.priv?.emails?.[hid]||"";
@@ -1167,7 +1167,7 @@ function setupHittersCard(){const ev=EV(),act=ev.hitters.filter(h=>h.status!=="w
   const nLinked=act.filter(h=>linkedTo(h.id).length).length,nLib=Object.keys(S.lib?.hitters||{}).length;
   return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Set Up Hitters")}),el("span",{class:"chip on",text:tc(act.length+" in this event")})),
     el("p",{class:"muted small",style:"margin:0"},act.length?`${nLinked} of ${act.length} linked to a login. ${nLib} hitters in your library.`:`Pick this event's hitters from your library (${nLib} hitters), or add new ones.`),
-    act.length?el("div",{class:"shlist"},act.map(h=>el("div",{class:"shrow"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:(h.site||"No facility")+(linkedTo(h.id).length?" · ✓ login":"")})))):null,
+    act.length?el("div",{class:"shlist"},act.map(h=>el("div",{class:"shrow"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:tc((h.site||"No facility")+(linkedTo(h.id).length?" · ✓ login":""))})))):null,
     el("div",{class:"row"},el("button",{class:"primary",onclick:openPicker},tc("Add Hitters")),
       el("button",{class:"ghost",onclick:()=>{S.dtab="hitters";schedule();scrollTo(0,0);}},tc("Manage roster →"))));}
 function openPicker(){S.modal="pick";S.pickSel=new Set();S.focusId="i_pk_q";schedule();}
