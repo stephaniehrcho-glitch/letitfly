@@ -805,7 +805,7 @@ function vTrackerLive(){const out=[];
     out.push(el("div",{class:"panel sec"},el("h2",{text:"No live event right now"}),
     el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
   // brackets first in match play
-  if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),el("span",{class:"muted small",text:`1 set × ${ev.mpBalls} balls per match · longer drive advances`})),S.brackets.map(divisionSection));
+  if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),el("span",{class:"muted small",text:`1 Set x ${ev.mpBalls} Balls Per Match - Longest Drive Advances`})),S.brackets.map(divisionSection));
     const t=S.ttab||"mp";
     out.push(el("div",{class:"subnav",role:"tablist","aria-label":"Tracker sections"},[["rr","Round Robin"],["mp","Match Play"]].map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.ttab=k;schedule();}},l)),
       !S.past&&pastEvents().length?el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();window.scrollTo(0,0);}},"Past events"):null));
