@@ -357,7 +357,7 @@ body:has(.modal-back) .fbbtn{display:none}
 </style>
 
 <header class="band"><div class="wrap">
-  <div class="brand"><small id="hdrSub">Long drive · Live scoring</small><h1 id="hdrName">Hit The Grid</h1></div>
+  <div class="brand"><small id="hdrSub">Long Drive · Live Scoring</small><h1 id="hdrName">Hit The Grid</h1></div>
   <nav class="tabs" id="tabs" aria-label="Views"></nav>
 </div></header>
 <main class="wrap" id="app">
@@ -425,6 +425,11 @@ function defaultEvent(){const d=new Date();return{
   name:"Satellite League Event",date:ymd(d),rrSets:3,balls:6,mpBalls:6,
   divisions:[{id:"d1",name:"Champions",size:10,fill:"playin"},{id:"d2",name:"Competitors",size:8,fill:"playin"},{id:"d3",name:"Contender",size:0,fill:"playin"}],
   hitters:[],assign:{},phase:"setup",seeding:null,rehits:{}};}
+// Title Case for titles and subtitles (Stephanie, Dec 2026): every word starts
+// with a capital letter, including after hyphens ("Play-In"). Only the first
+// letter changes, so names like "LeRoux" stay as typed. "x", "×" and "vs" stay lowercase.
+const TC_KEEP=new Set(["x","×","vs","vs."]);
+const tc=t=>String(t??"").split(/(\s+)/).map(w=>TC_KEEP.has(w)?w:w.replace(/(^|[(\["“\/-])([a-z])/g,(m,p,c)=>p+c.toUpperCase())).join("");
 const EV=()=>S.event;
 const EK=()=>EV()?.eid?EV().eid+":":"";const nk=hid=>EK()+hid;
 function curKey(k){const p=EK();if(p)return k.startsWith(p)?k.slice(p.length):null;return k.includes(":")?null:k;}
@@ -602,7 +607,7 @@ function feedbackModal(){if(!S.fbOpen||!S.fbDraft)return null;const D3=S.fbDraft
   const kinds=[["look","Look & feel"],["works","How it works"],["bug","Something's broken"]];
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"fbh",style:"max-width:460px"},
-      el("h2",{id:"fbh",text:"Suggest a change"}),
+      el("h2",{id:"fbh",text:tc("Suggest a change")}),
       el("p",{class:"muted small",style:"margin:0"},"On: ",el("strong",{text:D3.where})),
       el("div",{class:"row",style:"flex-wrap:wrap;gap:6px"},...kinds.map(([k,l])=>el("button",{class:"chip"+(D3.kind===k?" on":""),"aria-pressed":D3.kind===k?"true":"false",onclick:()=>{D3.kind=k;schedule();}},l))),
       el("label",{class:"f"},"What would you change?",el("textarea",{id:"fb_text",rows:5,placeholder:"e.g. Make the Submit button bigger on phones",value:D3.text,oninput:e=>D3.text=e.target.value})),
@@ -615,7 +620,7 @@ function feedbackSection(){const list=Object.entries(S.feedback||{}).sort((a,b)=
     open.map(([id,f],i)=>`${i+1}. [${kindName[f.kind]||"Idea"}] ${f.text}\n   Screen: ${f.where||"?"} · ${f.device||"?"} · from ${f.name||pname(f.by)} on ${tstr(f.at)}${f.event?" · event: "+f.event:""}\n   id: ${id}`).join("\n\n");
   const copyAll=async()=>{const t=asText();try{await navigator.clipboard.writeText(t);toast(`Copied ${open.length} suggestion${open.length===1?"":"s"}. Paste them into your agent's chat.`);}catch(e){dlText(t);}};
   const dlText=t=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/markdown"}));a.download="hitthegrid-feedback.md";document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);};
-  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Feedback"}),el("div",{class:"row"},el("span",{class:"chip",text:`${open.length} open`}),
+  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Feedback")}),el("div",{class:"row"},el("span",{class:"chip",text:tc(`${open.length} open`)}),
       !S.me.review&&open.length?el("button",{onclick:copyAll},"Copy for your agent"):null,!S.me.review&&open.length?el("button",{class:"ghost",onclick:()=>dlText(asText())},"Download"):null)),
     el("p",{class:"muted small",style:"margin:0"},S.me.review?"Suggestions you've sent. Tap “💬 Suggest a change” on any screen to send another.":"Suggestions from reviewers, with the screen they were on. Mark them done once handled."),
     list.length?el("div",{class:"roster"},...list.map(([id,f])=>el("div",{class:"rrow fbrow"+(f.status==="done"?" done":"")},
@@ -754,7 +759,7 @@ function render(){const app=document.getElementById("app");const a=document.acti
   if(S.me.isOwner&&!S.me.review)setTimeout(syncSeasons,0);if(S.me.isOwner&&!S.me.review&&!S.past){autoLink();syncSiteTZ();if(S.me.id&&EV()&&EV().ownerId!==S.me.id&&!S.settingOwner){S.settingOwner=true;saveEvent(e=>e.ownerId=S.me.id).finally(()=>{S.settingOwner=false;});}}
   reconcile();refreshProfiles();requestAnimationFrame(drawBracketLines);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawBracketLines);}
 function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signedIn&&!S.spectate;const ev=gated?null:EV();document.getElementById("hdrName").textContent=ev?.name||"Hit The Grid";
-  document.getElementById("hdrSub").textContent=ev?[ev.date?new Date(ev.date+"T12:00").toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"",evTime(ev,{local:true}),phaseName(ev.phase)].filter(Boolean).join(" · "):"Long drive · Live scoring";
+  document.getElementById("hdrSub").textContent=ev?[ev.date?new Date(ev.date+"T12:00").toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"",evTime(ev,{local:true}),phaseName(ev.phase)].filter(Boolean).join(" · "):"Long Drive · Live Scoring";
   if(gated){document.getElementById("tabs").replaceChildren();return;}
   if(!signedIn){document.getElementById("tabs").replaceChildren(
     el("a",{href:"#",class:"acct",text:"Leave event",onclick:e=>{e.preventDefault();LIF.leaveEvent();S.spectate=false;S.role=null;LIF.role(null);location.hash="";location.reload();}}),
@@ -763,7 +768,7 @@ function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signe
   document.getElementById("tabs").replaceChildren(...tabs.map(([k,l])=>el("a",{href:"#"+k,"aria-current":(k==="enter"?S.enterOpen:!S.enterOpen&&view()===k)?"page":null,text:l,onclick:e=>{e.preventDefault();goView(k);}})),
     S.me.id?el("a",{href:"#",class:"acct",text:"Sign out",onclick:async e=>{e.preventDefault();try{await LIF.logout()}catch(x){}location.hash="#tracker";location.reload();}})
       :el("a",{href:"#enter",class:"acct",text:"Sign in",onclick:e=>{e.preventDefault();goView("enter");}}));}
-const phaseName=p=>({setup:"Setup",rr:"Round robin",match:"Match play",final:"Complete"})[p]||"Setup";
+const phaseName=p=>({setup:"Setup",rr:"Round Robin",match:"Match Play",final:"Complete"})[p]||"Setup";
 let lastIds="";function refreshProfiles(){if(!S.user)return;const ids=[...new Set([...Object.keys(S.joins),...Object.keys(EV()?.assign||{}),...Object.keys(S.rr),...Object.keys(S.commits),S.me.id].filter(Boolean))];
   const k=ids.sort().join(",");if(k===lastIds||!ids.length)return;lastIds=k;
   S.user.profiles(ids).then(ps=>{S.profiles=Object.assign({},S.profiles,ps);schedule();}).catch(()=>{});}
@@ -791,7 +796,7 @@ function rrRowModal(hid){const ev=EV(),h=hitter(hid),n=ev.rrSets,close=()=>{S.su
   const clear=i=>{numChange([{t:"rr",hid,i,v:null}],`Round robin: removed director value for ${h.name} set ${i+1}`);delete D["rrr_"+i];};
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"rrrh",style:"max-width:440px"},
-      el("div",{class:"sechead"},el("h2",{id:"rrrh"},flc(h.country),h.name),el("span",{class:"chip",text:"Round robin"})),
+      el("div",{class:"sechead"},el("h2",{id:"rrrh"},flc(h.country),h.name),el("span",{class:"chip",text:tc("Round robin")})),
       ev.seeding?el("div",{class:"note warn small",text:"Brackets are already locked. Changes update the standings only. Seeds change only if you re-seed."}):null,
       el("form",{class:"sec",style:"gap:8px",onsubmit:e=>{e.preventDefault();save()}},cells.map((c,i)=>el("div",{class:"rrrow"},
         el("div",{class:"rmain"},el("strong",{text:"Set "+(i+1)}),el("span",{class:"rsub"},el("span",{text:c?(c.src==="td"?"Set by the director":(c.edited?"Edited ":"Submitted ")+tstr(c.at)):"No number yet"}))),
@@ -809,10 +814,10 @@ function vTrackerLive(){const out=[];
   if(S.stale)out.push(el("div",{class:"note warn"},"Can't reach the live event data yet. What you see may be out of date."));
   const ev=EV();
   if(!ev){if(!S.past&&pastEvents().length)out.push(el("div",{class:"subnav"},el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();}},"Past events")));
-    out.push(el("div",{class:"panel sec"},el("h2",{text:"No live event right now"}),
+    out.push(el("div",{class:"panel sec"},el("h2",{text:tc("No live event right now")}),
     el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
   // brackets first in match play
-  if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),el("span",{class:"muted small",text:`1 Set x ${ev.mpBalls} Balls Per Match - Longest Drive Advances`})),S.brackets.map(divisionSection));
+  if(ev.seeding&&S.brackets.length){const mpSec=()=>el("section",{class:"sec mp"},el("div",{class:"sechead"},el("h2",{text:tc("Match Play")}),el("span",{class:"muted small",text:tc(`1 Set x ${ev.mpBalls} Balls Per Match - Longest Drive Advances`)})),S.brackets.map(divisionSection));
     const t=S.ttab||"mp";
     out.push(el("div",{class:"subnav",role:"tablist","aria-label":"Tracker sections"},[["rr","Round Robin"],["mp","Match Play"]].map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.ttab=k;schedule();}},l)),
       !S.past&&pastEvents().length?el("button",{class:"pastbtn",onclick:()=>{S.pastOpen=true;schedule();window.scrollTo(0,0);}},"Past events"):null));
@@ -824,18 +829,18 @@ function vTrackerLive(){const out=[];
 function projectedSection(){const ev=EV(),rows=ranking();if(!rows.length)return null;const p=project(rows.map(r=>r.h.id),ev.divisions);
   const tot=rows.length*ev.rrSets,got=rows.reduce((n,r)=>n+r.vals.length,0),done=got>=tot;
   const rankOf={};rows.forEach(r=>rankOf[r.h.id]=r.rank);const ph=done?null:id=>"Rank #"+rankOf[id];
-  return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:"Match Play"}),
-      el("span",{class:"chip mark",text:done?"All sets in · locks at match play":`Names fill in when all sets are in · ${got} of ${tot}`})),
+  return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:tc("Match Play")}),
+      el("span",{class:"chip mark",text:tc(done?"All sets in · locks at match play":`Names fill in when all sets are in · ${got} of ${tot}`)})),
     p.leftover.length&&S.me.isOwner?el("div",{class:"note bad",text:`${p.leftover.length} hitters don't fit any division. Leave one division's size blank in Event Details.`}):null,
     p.divs.map((d,di)=>{const off=p.divs.slice(0,di).reduce((n,x)=>n+x.seeds.length,0);const rounds=buildBracket({id:d.id,ver:"p",seeds:d.seeds,fill:d.fill});const res=resolveDiv(d,rounds,false);const seedOf=id=>{const i=d.seeds.indexOf(id);return i>=0?off+i+1:""};
-      return el("div",{class:"sec "+divClass(d.name)},el("div",{class:"sechead"},el("h3",{text:d.name}),el("span",{class:"muted small",text:shapeText(d.seeds.length,d.fill)})),
+      return el("div",{class:"sec "+divClass(d.name)},el("div",{class:"sechead"},el("h3",{text:tc(d.name)}),el("span",{class:"muted small",text:tc(shapeText(d.seeds.length,d.fill))})),
         rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},bracketCols(rounds,m=>matchCard(res[m.id],seedOf,ph),rd=>rd.label)))
         :el("div",{class:"note",text:d.seeds.length===1?(ph?ph(d.seeds[0]):nameOf(d.seeds[0]))+" is the only hitter in this division.":"No hitters in this division yet."}));}));}
 // Division winner card: the division's colour and shield (Stephanie, Dec 2026).
 const SHIELD={"dv-champ":["champions",154],"dv-comp":["competitors",182],"dv-cont":["contender",170],"dv-chal":["challenger",182]};
 function champCard(dname,hid){const dc=divClass(dname),sh=SHIELD[dc];
   return el("div",{class:"champ "+dc},sh?el("img",{class:"shield",src:`/img/div-${sh[0]}.jpg`,alt:dname+" division",width:Math.round(sh[1]/2),height:72}):null,
-    el("div",{},el("small",{text:dname+" winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid))));}
+    el("div",{},el("small",{text:dname+" Winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid))));}
 // Colour class for a division, by its name (any other name stays uncoloured).
 function divClass(name){const n=String(name||"").toLowerCase();
   return n.includes("champion")?"dv-champ":n.includes("competitor")?"dv-comp":n.includes("contender")?"dv-cont":n.includes("challenger")?"dv-chal":"";}
@@ -855,15 +860,15 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
     el("td",{},divOf[r.h.id]?el("span",{class:"chip"+(ev.seeding?" on":"")+" "+divClass(divOf[r.h.id]),text:divOf[r.h.id]}):el("span",{class:"muted small",text:"—"})),
     S.me.isOwner?el("td",{class:"pencell"},el("button",{class:"penbtn","aria-label":"Edit "+r.h.name+"'s round robin sets",onclick:()=>{S.sub="rrrow:"+r.h.id;S.focusId="i_rrr_0";schedule();}},pencil(r.cells.some(c=>c&&c.src==="td")))):null));
   const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{class:"num rkl",text:"–"}),el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),S.me.isOwner?el("td",{class:"pencell"}):null));
-  return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:"Round robin standings"}),
-    el("span",{class:"muted small",text:`${n} set${n>1?"s":""} × ${ev.balls} balls · ranked on longest drive, ties broken by next-best set (circled)`})),
+  return el("section",{class:"sec"},el("div",{class:"sechead"},el("h2",{text:tc("Round robin standings")}),
+    el("span",{class:"muted small",text:tc(`${n} set${n>1?"s":""} × ${ev.balls} balls · ranked on longest drive, ties broken by next-best set (circled)`)})),
     rows.length||out.length?el("div",{class:"tblwrap"},el("table",{},el("thead",{},head),el("tbody",{},body,out))):el("div",{class:"note",text:"No hitters yet. The director adds them from the Director tab."}),
     ev.seeding?null:el("p",{class:"muted small",text:"Division bands are projected from current standings. They lock when the director starts match play."}));}
 function tagCard(c,m){if(!c||!c.setAttribute)return c;c.setAttribute("data-mid",m.id);const sl=(c.childNodes||[]).filter?c.childNodes.filter(x=>x.className&&String(x.className).startsWith("slot")):[...c.children].filter(x=>x.className.startsWith("slot"));
   [m.a,m.b].forEach((r,k)=>{if(r&&r.win&&sl[k])sl[k].setAttribute("data-from",r.win);});return c;}
 // Round heading as a bordered box: round name in bold, format underneath
 // ("Elite 8" / "1 set × 6 balls"), in the app's deep green (Stephanie, Dec 2026).
-function rlBox(t){const [a,...b]=String(t).split(" · ");return el("div",{class:"rl"},el("strong",{text:a}),b.length?el("span",{text:b.join(" · ")}):null);}
+function rlBox(t){const [a,...b]=tc(t).split(" · ");return el("div",{class:"rl"},el("strong",{text:a}),b.length?el("span",{text:b.join(" · ")}):null);}
 function bracketCols(rounds,cardFn0,label,champ){const cardFn=m=>tagCard(cardFn0(m),m);const hasPI=rounds.length>1&&rounds[0].label==="Play-In";
   const pairsOf=ms=>{const p=[];for(let k=0;k<ms.length;k+=2)p.push(ms.slice(k,k+2));return p;};
   const cols=rounds.map((rd,ri)=>{const last=ri===rounds.length-1;
@@ -877,7 +882,7 @@ function bracketCols(rounds,cardFn0,label,champ){const cardFn=m=>tagCard(cardFn0
 function divisionSection(b){const {div,rounds,res,champ}=b;
   const seedOf=id=>{const i=div.seeds.indexOf(id);return i>=0?b.off+i+1:""};
   const cols=bracketCols(rounds,m=>matchCard(res[m.id],seedOf),rd=>rd.label+" · 1 set × "+EV().mpBalls+" balls",champ?champCard(div.name,champ):null);
-  return el("section",{class:"sec "+divClass(div.name)},el("div",{class:"sechead"},el("h3",{text:div.name+" division"}),el("span",{class:"muted small",text:shapeText(div.seeds.length,div.fill)})),
+  return el("section",{class:"sec "+divClass(div.name)},el("div",{class:"sechead"},el("h3",{text:tc(div.name+" division")}),el("span",{class:"muted small",text:tc(shapeText(div.seeds.length,div.fill))})),
     rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},cols)):el("div",{class:"note",text:div.seeds.length===1?nameOf(div.seeds[0])+" is the only hitter in this division.":"No hitters in this division."}));}
 function matchCard(r,seedOf,ph){if(!r)return el("div",{class:"match"});
   const both=r.ea?.revealed&&r.eb?.revealed;
@@ -914,17 +919,17 @@ function vEnter(){const ev=EV(),out=[];
   if(!mine.length){const joined=S.joins[S.me.id]?.req===(ev.eid||"");
     // Not linked to any hitter yet. A request only goes to the directors (and
     // emails them) when they tap the button; opening this pop-up sends nothing.
-    out.push(el("div",{class:"panel sec"},el("h3",{text:joined?"Request sent":"Hitting in this event?"}),
+    out.push(el("div",{class:"panel sec"},el("h3",{text:tc(joined?"Request sent":"Hitting in this event?")}),
       el("p",{class:"muted",style:"margin:0"},joined?"The director has your request. Once they add you, your entry boxes show up here.":"Tap the button and the director will add you. Your entry boxes show up here once they do."),
       joined?null:el("div",{class:"row"},el("button",{class:"primary",disabled:S.busy,onclick:async()=>{S.busy=true;schedule();try{const j=Object.assign({},S.joins[S.me.id],{at:Date.now(),req:ev.eid||""});await write("joins/"+S.me.id,j);S.joins[S.me.id]=j;toast("Request sent");}catch(e){toast("Couldn't send. Check your connection and try again.")}S.busy=false;schedule();}},"Request to be a hitter"))),
-      el("div",{class:"panel sec"},el("h3",{text:"Not hitting in this event?"}),
+      el("div",{class:"panel sec"},el("h3",{text:tc("Not hitting in this event?")}),
         el("p",{class:"muted",style:"margin:0"},"Follow the scoring live from the Tracker tab!"),
         el("div",{class:"row"},el("button",{onclick:()=>goView("tracker")},"Go to the Tracker"))));
     return out;}
   const tip={setup:"Entry opens when the director starts the round robin.",rr:"Tap a hitter to enter their sets.",match:"Tap a hitter to enter. Numbers stay sealed until both hitters lock in.",final:"The event is complete."}[ev.phase];
   const rows=mine.map(hitter).filter(Boolean).map(h=>({h,sm:enterSummary(h)}));rows.sort((a,b)=>(b.sm.act?1:0)-(a.sm.act?1:0));
   const todo=rows.filter(r=>r.sm.act).length;
-  out.push(el("div",{class:"sechead"},el("span",{class:"muted small",text:tip}),todo?el("span",{class:"chip mark",text:todo+" to enter"}):null));
+  out.push(el("div",{class:"sechead"},el("span",{class:"muted small",text:tc(tip)}),todo?el("span",{class:"chip mark",text:tc(todo+" to enter")}):null));
   out.push(el("div",{class:"elist"},rows.map(({h,sm})=>el("button",{class:"erow"+(sm.act?" act":"")+(h.status==="withdrawn"?" out":""),onclick:()=>{S.modal="enter:"+h.id;S.confirm=null;schedule();}},
     el("span",{class:"rmain"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:sm.t})),
     sm.act?el("span",{class:"ecta",text:sm.cta||"Enter"}):el("span",{class:"echev","aria-hidden":"true",text:"›"})))));
@@ -963,12 +968,12 @@ function enterPopup(){const mine=myHitters(),signedIn=!!S.me.id&&!S.needName;
   if(signedIn&&mine.length===1&&EV()&&S.canWrite!==false){const h=hitter(mine[0]);if(h)return enterSheet(h,false);}
   return el("div",{class:"modal-back sheet-back",onclick:e=>{if(e.target===e.currentTarget)closeEnter()}},
     el("div",{class:"modal sheet panel",role:"dialog","aria-modal":"true","aria-label":"Enter scores"},
-      el("div",{class:"sheethead"},el("h2",{text:"Enter scores"}),el("button",{class:"ghost","aria-label":"Close",onclick:closeEnter},"Done")),
+      el("div",{class:"sheethead"},el("h2",{text:tc("Enter scores")}),el("button",{class:"ghost","aria-label":"Close",onclick:closeEnter},"Done")),
       ...vEnter(),el("button",{class:"ghost",style:"align-self:stretch;margin-top:6px",onclick:closeEnter},"Done"),fbLink()));}
 function confirmBox(text,onyes){return el("div",{class:"confirm"},el("div",{},text),el("div",{class:"row"},
   el("button",{class:"primary",disabled:S.busy,onclick:onyes},"Confirm"),el("button",{class:"ghost",onclick:()=>{S.confirm=null;schedule()}},"Cancel")));}
 function hitterEntry(h){const ev=EV(),card=el("section",{class:"panel hcard"},el("div",{class:"sechead"},el("h3",{},flc(h.country),h.name),
-  h.status==="withdrawn"?el("span",{class:"chip bad",text:"Withdrawn"}):h.site?el("span",{class:"chip",text:h.site}):null));
+  h.status==="withdrawn"?el("span",{class:"chip bad",text:tc("Withdrawn")}):h.site?el("span",{class:"chip",text:tc(h.site)}):null));
   if(h.status==="withdrawn")return card;
   if(ev.phase==="rr"){const sets=el("div",{class:"sets"});
     for(let i=0;i<ev.rrSets;i++){const c=rrCell(h.id,i),k=`rr_${h.id}_${i}`;const box=el("div",{class:"setbox"},el("div",{class:"row sh",style:"justify-content:space-between"},el("strong",{text:"Set "+(i+1)}),el("span",{class:"muted small",text:ev.balls+" balls"})));
@@ -984,7 +989,7 @@ function hitterEntry(h){const ev=EV(),card=el("section",{class:"panel hcard"},el
       sets.append(box);}
     card.append(sets);}
   else if(ev.phase==="match"||ev.phase==="final"){const cs=[...Array(ev.rrSets)].map((_,i)=>rrCell(h.id,i)),vals=cs.filter(Boolean).map(c=>c.v);
-    card.append(el("div",{class:"setbox rrsum"},el("div",{class:"row sh"},el("strong",{text:"Round robin"}),el("span",{class:"muted small",text:"Long "+fmt(vals.length?Math.max(...vals):null)})),
+    card.append(el("div",{class:"setbox rrsum"},el("div",{class:"row sh"},el("strong",{text:"Round Robin"}),el("span",{class:"muted small",text:"Long "+fmt(vals.length?Math.max(...vals):null)})),
       el("div",{class:"row"},el("span",{class:"mono",text:cs.map(c=>c?fmt(c.v):"—").join(" · ")}),S.me.isOwner?el("button",{class:"penbtn","aria-label":"Edit round robin sets",onclick:()=>{S.sub="rrrow:"+h.id;S.focusId="i_rrr_0";schedule();}},pencil(cs.some(c=>c&&c.src==="td"))):null)));}
   if(ev.phase==="match"||ev.phase==="final"){
     const lost=S.brackets.some(b=>Object.values(b.res).some(r=>(r.a===h.id||r.b===h.id)&&r.winner!==undefined&&r.winner!=="BYE"&&r.winner!==h.id));
@@ -1000,7 +1005,7 @@ function applyMP(key,hid,v,r,label,old){S.mpEdit=null;S.warn=null;numChange([Obj
   `Match play: ${nameOf(hid)} ${label} (${r.dn||""} ${r.round}) → ${fmt(v)}${old!=null?` (was ${fmt(old)})`:""}`);}
 function warnModal(){const w=S.warn,close=()=>{S.warn=null;schedule();};
   return el("div",{class:"modal-back warnback",onclick:e=>{if(e.target===e.currentTarget)close()}},el("div",{class:"modal panel sec",role:"alertdialog","aria-modal":"true",style:"max-width:420px"},
-    el("h2",{text:"Change the result?"}),el("p",{style:"margin:0"},w.text),
+    el("h2",{text:tc("Change the result?")}),el("p",{style:"margin:0"},w.text),
     el("div",{class:"row",style:"justify-content:flex-end"},el("button",{class:"ghost",onclick:close},"Cancel"),el("button",{class:"danger solidbtn",onclick:()=>{const g=w.go;S.warn=null;g();}},"Continue"))));}
 function aheadMaxFor(hid){const b=S.brackets.find(x=>x.div.seeds.includes(hid));if(b)return b.rounds.length;
   const ev=EV(),p=project(ranking().map(r=>r.h.id),ev.divisions);
@@ -1055,7 +1060,7 @@ function matchSetsBox(h){const ev=EV(),hid=h.id,rd=rrDone(h.id),V=S.vault[S.me.i
   if(open&&slots>0&&filled(slots-1))grid.append(el("button",{class:"setbox addset","aria-label":"Add another match play set",onclick:()=>{S.aheadSlots[hid]=slots+1;schedule();}},el("span",{class:"plus",text:"+"}),el("span",{class:"small",text:"Add set "+(slots+1)})));
   if(!grid.childNodes.length)return el("div");
   return el("div",{class:"sec",style:"border-top:1px solid var(--line);padding-top:12px"},
-    el("div",{class:"sechead"},el("strong",{text:"Match play"}),el("span",{class:"muted small",text:`1 set × ${ev.mpBalls} balls each`})),
+    el("div",{class:"sechead"},el("strong",{text:tc("Match play")}),el("span",{class:"muted small",text:tc(`1 set × ${ev.mpBalls} balls each`)})),
     open&&!rd?el("div",{class:"note warn small",text:`Match play sets open once all ${ev.rrSets} round robin sets are in.`+(ev.phase==="rr"?"":" Ask the director if one is missing.")}):null,
     ev.phase==="rr"&&open?el("p",{class:"muted small",style:"margin:0"},"Leaving before match play? Hit your sets now. Set 1 counts for your first match, set 2 if you advance, and so on. Each stays sealed until that opponent locks in."):null,
     grid);}
@@ -1067,7 +1072,7 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
   const out=[];
   if(S.noDb){out.push(el("div",{class:"note warn"},"Preview only. Director tools save to the live event on the published page. The field-size tester below works here."));out.push(testerSection());return out;}
   if(!S.loaded){out.push(el("div",{class:"panel"},"Loading event data…"));return out;}
-  if(!EV()&&!S._event&&!Object.keys(S.archive||{}).length){out.push(el("section",{class:"panel sec"},el("h2",{text:"Create the event"}),el("p",{class:"muted",style:"margin:0"},"Starts with your usual format: 3 sets × 6 balls, then Champions (10), Competitors (8) and Contender (everyone left), each with play-ins. You can change all of it."),
+  if(!EV()&&!S._event&&!Object.keys(S.archive||{}).length){out.push(el("section",{class:"panel sec"},el("h2",{text:tc("Create the event")}),el("p",{class:"muted",style:"margin:0"},"Starts with your usual format: 3 sets × 6 balls, then Champions (10), Competitors (8) and Contender (everyone left), each with play-ins. You can change all of it."),
     el("div",{class:"row"},el("button",{class:"primary",onclick:()=>saveEvent(()=>{},"Created the event")},"Create event"))));out.push(importCard());out.push(testerSection());return out;}
   const ev=EV(),live=!!ev&&(ev.phase==="match"||ev.phase==="final")&&!!ev.seeding;
   const subs=setup?[["settings","Details"],["hitters","Hitters"]]:[["settings","Details"],["hitters","Hitters"],["flow","Event Flow"],["seeds","Seeds"]],
@@ -1087,7 +1092,7 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
   if(setup)out.push(el("div",{class:"note pastbar editing"},el("span",{class:"grow"},el("strong",{text:"Setting up: "}),`${ev.name} · ${dateText(ev.date)}. Not live: hitters can't see it yet. Changes save to this event.`),
     el("button",{class:"primary",onclick:()=>{const id=S.past,a=pastArc();S.dtab="events";leavePast();evAsk(id,`Go live with “${a.event.name}”? Everyone will see it on the Tracker and can enter scores for it.${S._event?` “${S._event.name}” moves to ${S._event.phase==="final"?"Past":"Upcoming"} events.`:""} Everyone except you is signed out and signs in again for this event.`,"Go live",()=>goLive(id,a),liveInviteOpt(a));window.scrollTo(0,0);}},"Go live…"),
     el("button",{onclick:()=>{leavePast();S.dtab="events";schedule();window.scrollTo(0,0);}},"← Events")));
-  if(inEv&&!ev){out.push(el("section",{class:"panel sec"},el("h2",{text:"No live event"}),el("p",{class:"muted",style:"margin:0"},"Go to Events and tap Go live on an upcoming event, or Set up to prepare one ahead of time."),
+  if(inEv&&!ev){out.push(el("section",{class:"panel sec"},el("h2",{text:tc("No live event")}),el("p",{class:"muted",style:"margin:0"},"Go to Events and tap Go live on an upcoming event, or Set up to prepare one ahead of time."),
     el("div",{class:"row"},el("button",{class:"primary",onclick:()=>{S.dtab="events";schedule();}},"Open Events"))));return out;}
   if(inEv)out.push(el("div",{class:"subtabs",role:"tablist","aria-label":"Event sections"},subs.map(([k,l])=>el("button",{role:"tab","aria-selected":t===k?"true":"false",onclick:()=>{S.dtab=k;S.confirm=null;schedule();}},l))));
   if(t==="flow")out.push(...[phaseSection(),codeCard(),live?matchControl():null,ev.phase==="setup"?el("div",{class:"note",text:"Set the format in Details, add hitters and link logins in Hitters, then start the round robin here."}):correctionsSection()].filter(Boolean));
@@ -1100,7 +1105,7 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
   if(t==="backup")out.push(...backupSection());
   if(t==="events")out.push(...eventsSection());
   if(t==="feedback")out.push(...feedbackSection());
-  if(t==="seasons")out.push(el("h2",{style:"margin:0 0 12px",text:"Seasons"}),seasonsCard());
+  if(t==="seasons")out.push(el("h2",{style:"margin:0 0 12px",text:tc("Seasons")}),seasonsCard());
   if(S.modal&&S.modal.startsWith("perm:"))out.push(permModal(S.modal.slice(5)));
   else if(S.modal&&S.modal.startsWith("arch:")&&libH(S.modal.slice(5)))out.push(archiveModal(S.modal.slice(5)));
   else if(S.modal&&S.modal.startsWith("del:")&&hitter(S.modal.slice(4))&&!rosterLocked())out.push(deleteModal(S.modal.slice(4)));
@@ -1113,7 +1118,7 @@ function vDirector(){if(!S.noDb&&!S.me.isOwner)return [el("div",{class:"panel"},
   else if(S.modal&&S.modal.startsWith("hitter:")&&(hitter(S.modal.slice(7))||libH(S.modal.slice(7))))out.push(hitterModal(S.modal.slice(7)));
   return out;}
 function phaseSection(){const ev=EV(),ph=["setup","rr","match","final"],ix=ph.indexOf(ev.phase);
-  const s=el("section",{class:"panel sec"},el("h2",{text:"Event flow"}),progressTracker());
+  const s=el("section",{class:"panel sec"},el("h2",{text:tc("Event flow")}),progressTracker());
   const c=S.confirm&&S.confirm.k==="phase"?S.confirm:null;
   if(c){s.append(confirmBox(c.text,c.go));return s;}
   const ask=(text,go)=>()=>{S.confirm={k:"phase",text,go:async()=>{S.confirm=null;await go();}};schedule();};
@@ -1160,7 +1165,7 @@ function siteSelect(id,value,onchange,label){const locs=facList().filter(f=>!f.a
   return el("select",{id,"aria-label":label||"Facility",value:value||"",onchange},el("option",{value:""},locs.length?"Facility…":"No facilities yet"),locs.map(l=>el("option",{value:l},l)));}
 function setupHittersCard(){const ev=EV(),act=ev.hitters.filter(h=>h.status!=="withdrawn");
   const nLinked=act.filter(h=>linkedTo(h.id).length).length,nLib=Object.keys(S.lib?.hitters||{}).length;
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Set Up Hitters"}),el("span",{class:"chip on",text:act.length+" in this event"})),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Set Up Hitters")}),el("span",{class:"chip on",text:tc(act.length+" in this event")})),
     el("p",{class:"muted small",style:"margin:0"},act.length?`${nLinked} of ${act.length} linked to a login. ${nLib} hitters in your library.`:`Pick this event's hitters from your library (${nLib} hitters), or add new ones.`),
     act.length?el("div",{class:"shlist"},act.map(h=>el("div",{class:"shrow"},el("span",{class:"ename"},flc(h.country),el("span",{text:h.name})),el("span",{class:"esub",text:(h.site||"No facility")+(linkedTo(h.id).length?" · ✓ login":"")})))):null,
     el("div",{class:"row"},el("button",{class:"primary",onclick:openPicker},"Add Hitters"),
@@ -1216,8 +1221,8 @@ function hitterModal(hid){const ev=EV(),L=hid?(libH(hid)||hitter(hid)):null,eh=h
   const logins=eh?linkedTo(hid):[];
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"mh"},
-      el("div",{class:"sechead"},el("h2",{id:"mh"},isNew?"Add hitter":[flc(L.country),L.name]),
-        eh?el("span",{class:"chip"+(eh.status==="withdrawn"?" bad":" on"),text:eh.status==="withdrawn"?"Withdrawn":"In this event"}):!isNew?el("span",{class:"chip",text:"Library only"}):el("button",{class:"ghost","aria-label":"Close",style:"padding:4px 10px",onclick:()=>{clearD();close();}},"✕")),
+      el("div",{class:"sechead"},el("h2",{id:"mh"},isNew?"Add Hitter":[flc(L.country),L.name]),
+        eh?el("span",{class:"chip"+(eh.status==="withdrawn"?" bad":" on"),text:tc(eh.status==="withdrawn"?"Withdrawn":"In this event")}):!isNew?el("span",{class:"chip",text:tc("Library only")}):el("button",{class:"ghost","aria-label":"Close",style:"padding:4px 10px",onclick:()=>{clearD();close();}},"✕")),
       el("form",{class:"pform",onsubmit:e=>{e.preventDefault();save()}},
         el("label",{class:"f wide"},"Name",name),el("label",{class:"f wide"},"Email (used to match their sign-in)",email),
         el("label",{class:"f"},"Country",ctry),el("label",{class:"f"},"Facility",site),
@@ -1237,7 +1242,7 @@ function libRows(ids,acts){return ids.length?ids.map(id=>{const L=libH(id)||hitt
     el("div",{class:"racts"},...acts.btns(id)));}):[el("div",{class:"muted li",text:acts.empty})];}
 function rosterSection(){const ev=EV(),act=ev.hitters.filter(h=>h.status!=="withdrawn").length,f=S.rosterLoc||"";
   const ids=ev.hitters.filter(h=>!f||h.site===f).map(h=>h.id),hasEntries=id=>!!Object.keys(aheadOf(id)).length||[...Array(ev.rrSets)].some((_,i)=>rrCell(id,i));
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"This event's roster"}),el("div",{class:"row"},el("span",{class:"chip on",text:act+" active"}),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("This event's roster")}),el("div",{class:"row"},el("span",{class:"chip on",text:tc(act+" active")}),
       (n=>canInviteNow()&&n?el("button",{onclick:()=>evAsk("inviteAll",`Email an invite to the ${n} hitter${n===1?"":"s"} who ${n===1?"isn't":"aren't"} signed in yet? Each email has a link that signs them in and opens Enter scores.`,"Send invites",()=>sendInvites(invitable().map(hitterInvite)))},`Email invites (${n})`):null)(invitable().length),
       el("button",{class:"primary",onclick:openPicker},"Add Hitters"))),
     evAskBox("inviteAll"),
@@ -1267,7 +1272,7 @@ function pickerModal(){const ev=EV(),q=(D.pk_q||"").toLowerCase(),loc=D.pk_loc||
   const search=el("input",{id:"i_pk_q",type:"search",placeholder:"Search name or email",value:D.pk_q||"","aria-label":"Search library",oninput:e=>{D.pk_q=e.target.value;schedule();}});
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"pkh",style:"max-width:560px"},
-      el("div",{class:"sechead"},el("h2",{id:"pkh",text:"Add hitters to this event"}),el("span",{class:"chip",text:all.length+" in library"})),
+      el("div",{class:"sechead"},el("h2",{id:"pkh",text:tc("Add hitters to this event")}),el("span",{class:"chip",text:tc(all.length+" in library")})),
       el("div",{class:"row"},search,el("select",{id:"i_pk_loc","aria-label":"Facility",value:loc,onchange:e=>{D.pk_loc=e.target.value;schedule();}},el("option",{value:""},"All facilities"),locs.map(l=>el("option",{value:l},l)))),
       el("div",{class:"pick"},shown.length?shown.map(([id,L])=>el("label",{class:"pickrow"},
           el("input",{type:"checkbox",checked:sel.has(id),onchange:e=>{e.target.checked?sel.add(id):sel.delete(id);schedule();}}),
@@ -1299,14 +1304,14 @@ function librarySection(){const every=Object.entries(S.lib?.hitters||{}).sort((a
   const bulk=inp("libBulk",{tag:"textarea",rows:4,placeholder:"One per line: Name, Country, Facility, Email\nAscher Dent, Canada, The 9th Hole - Burlington, ascher@email.com","aria-label":"Paste hitters"});
   const addBulk=async()=>{const lines=bulk.value.split(/\n/).map(l=>l.trim()).filter(Boolean);if(!lines.length)return toast("Paste at least one line");D.libBulk="";
     const rows=lines.map(parseLine);await saveLib(l=>rows.forEach(r=>l.hitters[r.id]={name:r.name,country:r.country,site:r.site,email:r.email,addedAt:Date.now()}),`Added ${rows.length} hitters to the library`);toast(`Added ${rows.length} to the library`);};
-  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Hitter Library"}),el("div",{class:"row"},el("span",{class:"chip",text:active.length+" hitters"}),el("button",{class:"primary",onclick:()=>openHitter(null,false)},"Add hitter"))),
+  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Hitter Library")}),el("div",{class:"row"},el("span",{class:"chip",text:tc(active.length+" hitters")}),el("button",{class:"primary",onclick:()=>openHitter(null,false)},"Add hitter"))),
     el("p",{class:"muted small",style:"margin:0"},"Every hitter you've added, kept from event to event. Only you can see this list and the emails."),
     el("input",{id:"i_lib_q",type:"search",placeholder:"Search name, email or facility",value:D.lib_q||"","aria-label":"Search library",oninput:e=>{D.lib_q=e.target.value;schedule();}}),
     el("div",{class:"roster"},libRows(ids,{empty:active.length?"No matches.":"Your library is empty. Add a hitter or paste a list.",
       sub:id=>[eventsTag(id)],
       btns:id=>[el("button",{class:"pill",onclick:()=>openHitter(id)},"Edit"),el("button",{class:"pill",onclick:()=>{if(inEvent(id)){S.modal="arch:"+id;schedule();}else{setArch(id,true);toast("Archived "+libH(id).name);}}},"Archive")]})),
     el("details",{},el("summary",{class:"small",style:"cursor:pointer;font-weight:600"},"Paste a list"),el("div",{class:"sec",style:"margin-top:8px"},bulk,el("div",{class:"row"},el("button",{onclick:addBulk},"Add to library"))))),
-    el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Archived hitters"}),el("span",{class:"chip",text:arch.length+" archived"})),
+    el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Archived hitters")}),el("span",{class:"chip",text:tc(arch.length+" archived")})),
       el("p",{class:"muted small",style:"margin:0"},"Archived hitters are hidden when you pick an event roster. Reinstate to use them again."),
       el("div",{class:"roster"},libRows(aids,{empty:arch.length?"No matches.":"No archived hitters.",sub:id=>[eventsTag(id)],
         btns:id=>[el("button",{class:"pill",onclick:()=>setArch(id,false)},"Reinstate")]})))];}
@@ -1334,7 +1339,7 @@ function facilityModal(id){const f=id?S.lib?.facilities?.[id]:null,isNew=!f,k=id
   const n=f?libAt(facLabel(f)):0;
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"lmh"},
-      el("h2",{id:"lmh",text:isNew?"Add facility":"Edit facility"}),
+      el("h2",{id:"lmh",text:tc(isNew?"Add facility":"Edit facility")}),
       el("form",{class:"pform",onsubmit:e=>{e.preventDefault();save()}},el("label",{class:"f wide"},"Facility name",fac),el("label",{class:"f wide"},"City",city),el("label",{class:"f wide"},"Time zone",zone),
         el("div",{class:"row wide",style:"justify-content:space-between"},el("span",{class:"muted small",text:"Shows as “Facility name - City”."}),
           el("div",{class:"row"},el("button",{class:"ghost",type:"button",onclick:close},"Cancel"),isNew?el("button",{class:"ghost",type:"button",onclick:()=>save(true)},"Save & add another"):null,el("button",{class:"primary",type:"submit"},"Save")))),
@@ -1342,7 +1347,7 @@ function facilityModal(id){const f=id?S.lib?.facilities?.[id]:null,isNew=!f,k=id
 function facArchiveModal(id){const f=S.lib.facilities[id],lbl=facLabel(f),close=()=>{S.modal=null;schedule();};
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"alertdialog","aria-modal":"true","aria-labelledby":"fah",style:"max-width:440px"},
-      el("h2",{id:"fah",text:`Archive ${lbl}?`}),
+      el("h2",{id:"fah",text:tc(`Archive ${lbl}?`)}),
       el("p",{style:"margin:0"},"Are you sure you want to archive this facility? It moves to Archived facilities and won't show up when you set a hitter's facility. You can reinstate it any time."),
       facInOpenEvent(lbl)?el("div",{class:"note warn small",text:"Note: hitters at this facility are listed in an open event. Archiving won't change them or who can score there. Update the event in Event Details → Hitters if needed."}):null,
       el("div",{class:"row",style:"justify-content:flex-end"},el("button",{class:"ghost",onclick:close},"Cancel"),
@@ -1352,14 +1357,14 @@ function facilitySection(){const all=facList(),q=(D.fac_q||"").toLowerCase(),m=f
   const row=(f,btns)=>{const n=libAt(f.label),open=facInOpenEvent(f.label),ne=(EV()?.hitters||[]).filter(h=>h.site===f.label).length;
     return el("div",{class:"rrow"},el("div",{class:"rmain"},el("strong",{text:f.name}),el("div",{class:"rsub"},el("span",{text:f.city||"No city"}),el("span",{text:f.tz?`${tzLabel(f.tz)} (${tzAbbr(f.tz,Date.now())})`:"No time zone"}),el("span",{text:n+" hitter"+(n===1?"":"s")+" in library"}))),
       el("div",{class:"racts"},...btns));};
-  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Facility Library"}),el("div",{class:"row"},el("span",{class:"chip",text:act.length+" facilit"+(act.length===1?"y":"ies")}),
+  return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Facility Library")}),el("div",{class:"row"},el("span",{class:"chip",text:tc(act.length+" facilit"+(act.length===1?"y":"ies"))}),
       el("button",{class:"primary",onclick:()=>{S.modal="addFac";S.focusId="i_lm_f_new";schedule();}},"Add facility"))),
     el("p",{class:"muted small",style:"margin:0"},"Every facility you run events at. Set each hitter's facility in the Hitter Library. Anyone linked at a facility can enter scores for every hitter there."),
     all.length>6?el("input",{id:"i_fac_q",type:"search",placeholder:"Search facility or city",value:D.fac_q||"","aria-label":"Search facilities",oninput:e=>{D.fac_q=e.target.value;schedule();}}):null,
     el("div",{class:"roster"},act.filter(m).length?act.filter(m).map(f=>row(f,[el("button",{class:"pill",onclick:()=>{S.modal="fac:"+f.id;S.focusId="i_lm_f_"+f.id;schedule();}},"Edit"),
       el("button",{class:"pill",onclick:()=>{if(facInOpenEvent(f.label)){S.modal="facarch:"+f.id;schedule();}else{saveLib(l=>{l.facilities[f.id].archived=true;},"Archived facility "+f.label);toast("Archived "+f.label);}}},"Archive")]))
       :el("div",{class:"muted li",text:act.length?"No matches.":"No facilities yet. Tap Add facility."}))),
-    el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Archived facilities"}),el("span",{class:"chip",text:arch.length+" archived"})),
+    el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Archived facilities")}),el("span",{class:"chip",text:tc(arch.length+" archived")})),
       el("div",{class:"roster"},arch.filter(m).length?arch.filter(m).map(f=>row(f,[el("button",{class:"pill",onclick:()=>saveLib(l=>{l.facilities[f.id].archived=false;},"Reinstated facility "+f.label)},"Reinstate")]))
         :el("div",{class:"muted li",text:"No archived facilities."})))];}
 let facMigrating=false;function migrateFac(){if(facMigrating||!S.lib||!S.libLoaded||!S.me.isOwner)return;const have=new Set(facList().map(f=>f.label));
@@ -1373,11 +1378,11 @@ function settingsSection(){const ev=EV();
     el("input",{id:"ds_"+d.id,type:"number",min:0,max:128,value:d.size||"",placeholder:"rest","aria-label":"Division size",style:"width:5.5em",onchange:e=>{const v=Math.max(0,parseInt(e.target.value)||0);saveEvent(x=>x.divisions[i].size=v,`${d.name} size: ${v||"rest"}`)}}),
     el("select",{id:"df_"+d.id,"aria-label":"Extra hitters",value:d.fill,onchange:e=>saveEvent(x=>x.divisions[i].fill=e.target.value,`${d.name}: ${e.target.value==="bye"?"byes":"play-ins"}`)},el("option",{value:"playin"},"Play-ins"),el("option",{value:"bye"},"Byes")),
     el("button",{class:"ghost","aria-label":"Remove division",disabled:ev.divisions.length<2,onclick:()=>saveEvent(x=>x.divisions.splice(i,1),`Removed division ${d.name}`)},"Remove")));
-  return [el("section",{class:"panel sec"},el("h2",{text:"Event details"}),
+  return [el("section",{class:"panel sec"},el("h2",{text:tc("Event details")}),
     el("div",{class:"grid"},txt("name","Event name"),txt("date","Date","date"),txt("time","Start time","time"),
       el("label",{class:"f"},"Time zone",tzSelect("s_tz",ev.tz||"",e=>saveEvent(x=>x.tz=e.target.value,`Time zone: ${tzLabel(e.target.value)}`))),txt("venue","Location")),facilityTimesNote(ev),el("div",{class:"grid"},
       num("rrSets","Round robin sets",1,8),num("balls","Balls per set",1,12),num("mpBalls","Match play balls",1,12))),
-    el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Divisions"}),el("span",{class:"chip",text:ev.divisions.length+" division"+(ev.divisions.length===1?"":"s")})),
+    el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Divisions")}),el("span",{class:"chip",text:tc(ev.divisions.length+" division"+(ev.divisions.length===1?"":"s"))})),
     el("p",{class:"muted small",style:"margin:0"},"Filled top-down from the standings. Blank size takes everyone left. Play-ins pair the bottom seeds; byes let top seeds skip round one."),
     el("div",{class:"list"},divRows),
     el("div",{class:"row"},el("button",{onclick:()=>saveEvent(x=>x.divisions.push({id:rid("d"),name:"New division",size:8,fill:"playin"}),"Added a division")},"Add division")),
@@ -1398,7 +1403,7 @@ function permModal(u){const ev=EV(),p=perms(u),close=()=>{S.modal=null;S.permDra
     el("span",{class:"rmain"},el("span",{style:"font-weight:600"},label),sub?el("span",{class:"rsub"},el("span",{text:sub})):null));
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"pmh",style:"max-width:520px"},
-      el("div",{class:"sechead"},el("h2",{id:"pmh",text:"Who can "+pname(u)+" enter for?"}),p.h?el("span",{class:"chip on"},flc(p.h.country),p.h.name):el("span",{class:"chip",text:"Scorekeeper"})),
+      el("div",{class:"sechead"},el("h2",{id:"pmh",text:"Who Can "+pname(u)+" Enter For?"}),p.h?el("span",{class:"chip on"},flc(p.h.country),p.h.name):el("span",{class:"chip",text:tc("Scorekeeper")})),
       p.me?el("p",{class:"muted small",style:"margin:0"},"They can always enter for themselves. Tick a facility to cover everyone there, or pick people one by one."):null,
       el("strong",{class:"small",text:"Facilities"}),
       el("div",{class:"pick"},facs.length?facs.map(f=>{const n=hittersAt(f).length;return box(d.facs.has(f),"Everyone at "+f,n+" hitter"+(n===1?"":"s")+(p.h?.site===f?" · their own facility":""),v=>tog(d.facs,f,v));})
@@ -1412,7 +1417,7 @@ function scorersSection(){const ev=EV(),assign=ev.assign||{},people=[...new Set(
   const taken={};for(const [u,a] of Object.entries(assign)){const m=idOf(a);if(m)taken[m]=u;}
   const joinedEmails=new Set(people.map(u=>(S.profiles[u]?.email||"").toLowerCase()).filter(Boolean));
   const pending=Object.entries(S.lib?.scorerInvites||{}).filter(([em])=>!joinedEmails.has(em));
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Logins"}),el("div",{class:"row"},el("span",{class:"chip",text:people.length+" signed in"}),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Logins")}),el("div",{class:"row"},el("span",{class:"chip",text:tc(people.length+" signed in")}),
       el("button",{onclick:()=>{S.modal="invScorer";S.invDraft=null;schedule();}},"+ Invite scorekeeper"))),
     el("p",{class:"muted small",style:"margin:0"},"People who've signed in for this event. A sign-in email that matches a hitter's email links them to that hitter, and they can enter for everyone at their facility. Invited scorekeepers get the facilities you picked as soon as they sign in. Tap “Can enter for…” to change what anyone can enter."),
     pending.length?el("div",{class:"roster"},...pending.map(([em,x])=>el("div",{class:"rrow lrow"},
@@ -1438,7 +1443,7 @@ function inviteScorerModal(){const close=()=>{S.modal=null;S.invDraft=null;sched
     if(canInviteNow())await sendInvites([{email:em,name:nm,role:"scorekeeper",site:f.join(", ")}]);};
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"ish",style:"max-width:440px"},
-      el("h2",{id:"ish",text:"Invite a scorekeeper"}),
+      el("h2",{id:"ish",text:tc("Invite a scorekeeper")}),
       el("div",{class:"grid"},el("label",{class:"f"},"Name",el("input",{id:"is_name",value:D2.name,oninput:e=>D2.name=e.target.value})),
         el("label",{class:"f"},"Email",el("input",{id:"is_email",type:"email",value:D2.email,oninput:e=>D2.email=e.target.value}))),
       el("div",{class:"f"},el("span",{text:"Can enter scores for everyone at"}),facs.length?el("div",{class:"row",style:"flex-wrap:wrap;gap:8px"},...facs.map(f=>el("label",{class:"check small"},
@@ -1453,7 +1458,7 @@ function correctionsSection(){const ev=EV(),hs=ev.hitters;
   const apply=()=>{const h=D.c_h,i=D.c_s||"0",n=parseYds(v.value);if(!h)return toast("Choose a hitter");if(n==null)return toast("Enter the distance in yards");D.c_v="";
     numChange([{t:"rr",hid:h,i,v:n}],`Round robin: ${nameOf(h)} set ${+i+1} → ${fmt(n)}${cur?` (was ${fmt(cur.v)})`:""}`);};
   const clear=()=>{const h=D.c_h,i=D.c_s||"0";if(!h)return;numChange([{t:"rr",hid:h,i,v:null}],`Round robin: cleared director value for ${nameOf(h)} set ${+i+1}`);};
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Corrections"}),undoBtn()),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Corrections")}),undoBtn()),
     el("p",{class:"muted small",style:"margin:0"},"Enter or fix a round robin number. Overrides entries and is logged."),
     el("div",{class:"row"},hSel,sSel,v,el("button",{class:"primary",onclick:apply},"Save")),
     D.c_h?el("div",{class:"small muted"},"Current: ",cur?`${fmt(cur.v)} yds (${cur.src==="td"?"director":"entered "+tstr(cur.at)})`:"no number",
@@ -1462,7 +1467,7 @@ function matchControl(){const list=[];
   for(const b of S.brackets)for(const r of Object.values(b.res))if(r.a!==undefined&&r.b!==undefined&&!["bye","void","forfeit"].includes(r.status))list.push({b,r});
   const order={tie:0,live:1,td:2,done:3};list.sort((x,y)=>(order[x.r.status]??9)-(order[y.r.status]??9));
   const setW=(r,w,log)=>saveAdmin(a=>{if(w)a.mpWinner[r.pk]=w;else delete a.mpWinner[r.pk];},log);
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Match control"}),el("div",{class:"row"},el("span",{class:"muted small",text:"Ties and open matches first"}),undoBtn())),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Match control")}),el("div",{class:"row"},el("span",{class:"muted small",text:tc("Ties and open matches first")}),undoBtn())),
     el("div",{class:"list"},list.length?list.map(({b,r})=>{const st={tie:["Tie","mark"],live:[r.ea.committed&&r.eb.committed?"Revealing":(+!!r.ea.committed + +!!r.eb.committed)+"/2 locked",""],td:["Director call","on"],done:["Final","on"]}[r.status]||[r.status,""];
       const sc=r.ea?.revealed&&r.eb?.revealed?` ${fmt(r.ea.v)} – ${fmt(r.eb.v)}`:"";
       return el("div",{class:"li"+(S.focusMatch===r.pk?" focus":""),id:"mc_"+r.pk},el("span",{class:"chip "+st[1],text:st[0]}),el("span",{class:"grow"},el("strong",{text:`${nameOf(r.a)} vs ${nameOf(r.b)}`}),el("span",{class:"muted small",text:` · ${b.div.name}, ${r.round}`}),el("span",{class:"mono small",text:sc})),
@@ -1478,12 +1483,12 @@ function matchControl(){const list=[];
           x.v!=null?el("button",{class:"ghost",onclick:()=>numChange([{t:"mp",key:r.key,hid:h,v:x.v}],`${b.div.name} ${r.round}: used ${pname(x.u)}'s set-aside ${fmt(x.v)} for ${nameOf(h)}`)},`Use ${fmt(x.v)}`):null))));}):el("div",{class:"muted li",text:"No matches ready yet."})));}
 function seedEditor(){const ev=EV(),sd=ev.seeding;const inDiv=new Set(sd.divisions.flatMap(d=>d.seeds));
   const unseeded=ev.hitters.filter(h=>h.status!=="withdrawn"&&!inDiv.has(h.id));
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Division seeds"}),el("span",{class:"muted small",text:"Edit one division without touching the others"})),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Division seeds")}),el("span",{class:"muted small",text:tc("Edit one division without touching the others")})),
     unseeded.length?el("div",{class:"note warn"},`Not in any division: ${unseeded.map(h=>h.name).join(", ")}`):null,
     el("div",{class:"cols"},sd.divisions.map((d,di)=>{const off=sd.divisions.slice(0,di).reduce((n,x)=>n+x.seeds.length,0);const dr=S.seedDraft[d.id]||{seeds:d.seeds.slice(),fill:d.fill};const dirty=JSON.stringify(dr)!==JSON.stringify({seeds:d.seeds,fill:d.fill});
       const upd=f=>{const n=clone(dr);f(n);S.seedDraft[d.id]=n;schedule();};
       const avail=ev.hitters.filter(h=>h.status!=="withdrawn"&&!dr.seeds.includes(h.id));
-      return el("div",{class:"sec",style:"border:1px solid var(--line);border-radius:8px;padding:12px"},el("div",{class:"sechead"},el("h3",{text:d.name}),el("span",{class:"muted small",text:shapeText(dr.seeds.length,dr.fill)})),
+      return el("div",{class:"sec",style:"border:1px solid var(--line);border-radius:8px;padding:12px"},el("div",{class:"sechead"},el("h3",{text:tc(d.name)}),el("span",{class:"muted small",text:tc(shapeText(dr.seeds.length,dr.fill))})),
         el("div",{class:"list"},dr.seeds.map((id,i)=>el("div",{class:"li",style:"padding:4px 0"},el("span",{class:"mono small",style:"width:2.4em",text:"#"+(off+i+1)}),el("span",{class:"grow"},fl(id),nameOf(id)+(hitter(id)?.status==="withdrawn"?" (WD)":"")),
           el("button",{class:"ghost","aria-label":"Move up",disabled:i===0,onclick:()=>upd(n=>{[n.seeds[i-1],n.seeds[i]]=[n.seeds[i],n.seeds[i-1]]})},"↑"),
           el("button",{class:"ghost","aria-label":"Move down",disabled:i===dr.seeds.length-1,onclick:()=>upd(n=>{[n.seeds[i+1],n.seeds[i]]=[n.seeds[i],n.seeds[i+1]]})},"↓"),
@@ -1496,20 +1501,20 @@ function seedEditor(){const ev=EV(),sd=ev.seeding;const inDiv=new Set(sd.divisio
           el("span",{class:"muted small",text:"Results in this division start over."})):null);})));}
 function seedPreview(){const ev=EV(),rows=ranking(),p=project(rows.map(r=>r.h.id),ev.divisions);
   const tot=rows.length*ev.rrSets,got=rows.reduce((n,r)=>n+r.vals.length,0),done=rows.length>0&&got>=tot;
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Division seeds"}),el("span",{class:"chip"+(done?" on":" mark"),text:done?"All sets in · locks when match play starts":`Fills in when all sets are in · ${got} of ${tot}`})),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Division seeds")}),el("span",{class:"chip"+(done?" on":" mark"),text:tc(done?"All sets in · locks when match play starts":`Fills in when all sets are in · ${got} of ${tot}`)})),
     p.leftover.length?el("div",{class:"note bad",text:`${p.leftover.length} hitters don't fit any division. Leave one division's size blank in Event Details.`}):null,
-    el("div",{class:"cols"},p.divs.map((d,di)=>{const off=p.divs.slice(0,di).reduce((n,x)=>n+x.seeds.length,0);return el("div",{class:"sec",style:"border:1px solid var(--line);border-radius:8px;padding:12px"},el("div",{class:"sechead"},el("h3",{text:d.name}),el("span",{class:"muted small",text:shapeText(d.seeds.length,d.fill)})),
+    el("div",{class:"cols"},p.divs.map((d,di)=>{const off=p.divs.slice(0,di).reduce((n,x)=>n+x.seeds.length,0);return el("div",{class:"sec",style:"border:1px solid var(--line);border-radius:8px;padding:12px"},el("div",{class:"sechead"},el("h3",{text:tc(d.name)}),el("span",{class:"muted small",text:tc(shapeText(d.seeds.length,d.fill))})),
       !done?el("div",{class:"muted small",text:d.seeds.length?"Seeds show once round robin is complete.":"No hitters yet."})
       :el("div",{class:"list"},d.seeds.length?d.seeds.map((id,i)=>el("div",{class:"li",style:"padding:4px 0"},el("span",{class:"mono small",style:"width:2.4em",text:"#"+(off+i+1)}),el("span",{class:"grow"},fl(id),nameOf(id)))):el("div",{class:"muted li",text:"No hitters yet."})));})));}
 function testerSection(){const divs=EV()?.divisions||defaultEvent().divisions;
   const n=Math.max(0,Math.min(256,parseInt(D.testN??S.testN)||0));
   const ids=[...Array(n)].map((_,i)=>"T"+(i+1));const p=project(ids,divs);
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:"Test a field size"}),el("span",{class:"muted small",text:"Nothing saves"})),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Test a field size")}),el("span",{class:"muted small",text:tc("Nothing saves")})),
     el("div",{class:"row"},el("label",{class:"f"},"Hitters",el("input",{id:"i_testN",type:"number",min:0,max:256,value:n,style:"width:6em",oninput:e=>{D.testN=e.target.value;schedule()}}))),
     p.leftover.length?el("div",{class:"note bad",text:`${p.leftover.length} hitters don't fit. Leave one division's size blank so it takes everyone left.`}):null,
     p.divs.map(d=>{const seeds=d.seeds;const rounds=buildBracket({id:d.id,ver:"t",seeds,fill:d.fill});const res=resolveDiv({seeds},rounds,false);
       const first=seeds.length?+seeds[0].slice(1):0;
-      return el("div",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:d.name}),el("span",{class:"muted small",text:shapeText(seeds.length,d.fill)+(seeds.length?` · overall ranks ${first}–${first+seeds.length-1}`:"")})),
+      return el("div",{class:"sec"},el("div",{class:"sechead"},el("h3",{text:tc(d.name)}),el("span",{class:"muted small",text:tc(shapeText(seeds.length,d.fill)+(seeds.length?` · overall ranks ${first}–${first+seeds.length-1}`:""))})),
         rounds.length?el("div",{class:"bracket"},el("div",{class:"rounds"},bracketCols(rounds,m=>{{const r=res[m.id];const s=(x,ref)=>el("div",{class:"slot"+(x===undefined||x==="BYE"?" tbd":"")},el("span",{class:"seed",text:x&&x!=="BYE"?seeds.indexOf(x)+1:""}),
             el("span",{class:"nm",text:x===undefined?"Winner advances":x==="BYE"?"Bye":"Overall #"+x.slice(1)}),el("span",{class:"yd"}));
             return el("div",{class:"match"},s(r.a),s(r.b),r.status==="bye"?el("div",{class:"st",text:"Bye"}):null);}},rd=>rd.label))):null);}));}
@@ -1531,7 +1536,7 @@ const tstrS=t=>t?new Date(t).toLocaleTimeString([], {hour:"numeric",minute:"2-di
 function logSection(){const f=S.logf||"all";const dir=(S.admin?.log||[]).filter(l=>(l.ev||"")===(EV()?.eid||"")).map(l=>({at:l.at,k:"director",t:l.t}));
   const all=dir.concat(entryLog()).filter(x=>f==="all"||x.k===f||(f==="entry"&&(x.k==="login"||x.k==="late"))).sort((a,b)=>b.at-a.at).slice(0,400);
   const kl={director:["Director","on"],entry:["Entry","mark"],login:["Login",""],late:["Late","bad"]};
-  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("div",{class:"row"},el("h2",{text:"Activity log"}),undoBtn()),
+  return el("section",{class:"panel sec"},el("div",{class:"sechead"},el("div",{class:"row"},el("h2",{text:tc("Activity log")}),undoBtn()),
       el("div",{class:"subnav",style:"gap:6px"},[["all","All"],["director","Director"],["entry","Entries"],["late","Late entries"]].map(([v,l])=>el("button",{"aria-selected":f===v?"true":"false",style:"padding:5px 12px;font-size:12px",onclick:()=>{S.logf=v;schedule();}},l)))),
     el("div",{class:"list log"},all.length?all.map(l=>el("div",{class:"li"},el("span",{class:"mono small muted",style:"min-width:9em",text:tstr(l.at)}),el("span",{class:"chip "+kl[l.k][1],text:kl[l.k][0]}),el("span",{class:"grow",text:l.t}))):el("div",{class:"muted li",text:"Every entry and director change shows here with who made it and when."})));}
 
@@ -1549,12 +1554,12 @@ function signInBox(){const L=S.login=S.login||{step:S.needName?"name":"email",em
   const box=[];
   if(L.step==="email"){
     const head={hitter:"Hitter sign in",scorekeeper:"Scorekeeper sign in",director:"Director sign in"}[S.role]||"Sign in";
-    box.push(el("h3",{text:head}),el("p",{class:"muted",style:"margin:0"},"We'll email you a 6-digit code to sign in. No password and no app to install."),
+    box.push(el("h3",{text:tc(head)}),el("p",{class:"muted",style:"margin:0"},"We'll email you a 6-digit code to sign in. No password and no app to install."),
       el("div",{class:"row",style:"flex-wrap:wrap"},el("input",{id:"li_email",type:"email",autocomplete:"email",inputmode:"email",placeholder:"you@email.com",value:L.email,style:"flex:1 1 220px",oninput:e=>L.email=e.target.value,onkeydown:enter(send)}),
         el("button",{class:"primary",disabled:L.busy,onclick:send},L.busy?"Sending…":"Email me a code")),
       el("div",{class:"row"},el("button",{class:"ghost",onclick:()=>{S.role=null;LIF.role(null);L.err="";schedule();}},"← Back")));
   }else if(L.step==="code"){
-    box.push(el("h3",{text:"Check your email"}),el("p",{class:"muted",style:"margin:0"},"Enter the 6-digit code we sent to ",el("strong",{text:L.email}),". It expires in 10 minutes."),
+    box.push(el("h3",{text:tc("Check your email")}),el("p",{class:"muted",style:"margin:0"},"Enter the 6-digit code we sent to ",el("strong",{text:L.email}),". It expires in 10 minutes."),
       el("p",{class:"muted",style:"margin:0"},"It comes from ",el("strong",{text:"login@hitthegrid.app"}),". Don't see it within a minute? Check your spam or junk folder."),
       L.devCode?el("div",{class:"note warn"},"Testing mode, no email service yet. Your code is ",el("strong",{class:"mono",text:L.devCode})):null,
       el("div",{class:"row",style:"flex-wrap:wrap"},el("input",{id:"li_code",inputmode:"numeric",autocomplete:"one-time-code",maxlength:"6",placeholder:"123456",value:L.code,style:"flex:0 1 160px;letter-spacing:.2em;font-family:var(--f-mono)",oninput:e=>L.code=e.target.value,onkeydown:enter(verify)}),
@@ -1562,7 +1567,7 @@ function signInBox(){const L=S.login=S.login||{step:S.needName?"name":"email",em
         el("button",{disabled:L.busy,onclick:()=>{L.step="email";L.err="";schedule();}},"Use a different email"),
         el("button",{disabled:L.busy,onclick:send},"Send a new code")));
   }else{
-    box.push(el("h3",{text:"What's your name?"}),el("p",{class:"muted",style:"margin:0"},"This is how the director and the activity log will see you."),
+    box.push(el("h3",{text:tc("What's your name?")}),el("p",{class:"muted",style:"margin:0"},"This is how the director and the activity log will see you."),
       el("div",{class:"row",style:"flex-wrap:wrap"},el("input",{id:"li_name",autocomplete:"name",placeholder:"First and last name",value:L.name,style:"flex:1 1 220px",oninput:e=>L.name=e.target.value,onkeydown:enter(saveName)}),
         el("button",{class:"primary",disabled:L.busy,onclick:saveName},L.busy?"Saving…":"Continue")));
   }
@@ -1573,7 +1578,7 @@ function signInBox(){const L=S.login=S.login||{step:S.needName?"name":"email",em
 /* ---------- welcome: pick who you are ---------- */
 function welcomeBox(){const pick=r=>()=>{S.role=r;LIF.role(r);if(S.login)S.login.err="";S.focusId=r==="spectator"?"ev_code":"li_email";schedule();};
   const opt=(r,t,d)=>el("button",{class:"rolebtn",onclick:pick(r)},el("strong",{text:t}),el("span",{class:"muted",text:d}));
-  return el("section",{class:"panel sec"},el("h3",{text:"Welcome to Hit The Grid"}),el("p",{class:"muted",style:"margin:0"},"Live long drive scoring. Who are you today?"),
+  return el("section",{class:"panel sec"},el("h3",{text:tc("Welcome to Hit The Grid")}),el("p",{class:"muted",style:"margin:0"},"Live long drive scoring. Who are you today?"),
     el("div",{class:"roles"},
       opt("hitter","I'm a hitter","Sign in to enter your scores."),
       opt("scorekeeper","I'm an authorized scorekeeper","Sign in to enter scores for your facility."),
@@ -1584,7 +1589,7 @@ function welcomeBox(){const pick=r=>()=>{S.role=r;LIF.role(r);if(S.login)S.login
 function codeBox(){const C=S.codeEntry=S.codeEntry||{code:"",err:S.codeErr||"",busy:false};S.codeErr="";
   const go=async()=>{if(C.busy)return;C.busy=true;C.err="";schedule();
     try{await LIF.useCode(C.code);S.spectate=true;location.hash="#tracker";location.reload();}catch(e){C.err=e.message||"That code didn't work";C.busy=false;schedule();}};
-  return el("section",{class:"panel sec"},el("h3",{text:"Enter the event code"}),
+  return el("section",{class:"panel sec"},el("h3",{text:tc("Enter the event code")}),
     el("p",{class:"muted",style:"margin:0"},"The event director shares a short code, on a sign at the facility or in a message. Enter it to follow the event live."),
     el("div",{class:"row",style:"flex-wrap:wrap"},el("input",{id:"ev_code",autocomplete:"off",autocapitalize:"characters",placeholder:"e.g. Nov10-2026-1",value:C.code,maxlength:"20",
         style:"flex:0 1 220px;letter-spacing:.05em;font-family:var(--f-mono)",oninput:e=>C.code=e.target.value,onkeydown:e=>{if(e.key==="Enter"){e.preventDefault();go();}}}),
@@ -1604,7 +1609,7 @@ function ensureCode(){if(S.past||S.importing||S.me.review)return;const ev=EV();i
   Promise.all([saveEvent(e=>{e.code=code;}),saveLib(l=>{l.usedCodes=(l.usedCodes||[]).filter(c=>c!==old).concat(code);})]).finally(()=>{S.codeBusy=false;});}
 function codeCard(){const ev=EV();if(!ev)return null;const code=ev.code||"";const link=location.origin+"/?event="+code;
   const copy=async()=>{try{await navigator.clipboard.writeText(link);toast("Link copied");}catch(e){toast(link);}};
-  return el("section",{class:"panel sec"},el("h2",{text:"Spectator code"}),
+  return el("section",{class:"panel sec"},el("h2",{text:tc("Spectator code")}),
     el("p",{class:"muted",style:"margin:0"},"Anyone with this code can watch the Tracker without signing in. They can't enter or change scores. The code follows the event date and is set once the round robin starts."),
     el("div",{class:"row",style:"align-items:center;margin:0"},el("div",{class:"codebig",text:code||"…"}),
       el("button",{disabled:!code,onclick:async()=>{try{await navigator.clipboard.writeText(code);toast("Code copied");}catch(e){toast(code);}}},"Copy code")),
@@ -1643,23 +1648,23 @@ function mpRows(){const rows=[["Division","Round","Seed A","Hitter A","Yards A",
 async function downloadBackup(){try{const j=await LIF.backup();download(`HitTheGrid-backup-${new Date().toISOString().slice(0,16).replace(/[T:]/g,"-")}.json`,JSON.stringify(j,null,1),"application/json");toast("Backup downloaded");}
   catch(e){toast(e.network?"You're offline. Backups need a connection.":"Couldn't make the backup: "+e.message);}}
 function backupSection(){const ev=EV(),hasMp=!!(S.brackets&&S.brackets.length);
-  return[el("section",{class:"panel sec"},el("h2",{text:"Backup"}),
+  return[el("section",{class:"panel sec"},el("h2",{text:tc("Backup")}),
       el("p",{class:"muted",style:"margin:0"},"Downloads everything: this event, the Hitter and Facility Libraries, logins and scores. Keep a copy before and after each event. It can be loaded back in if anything ever goes wrong."),
       el("div",{class:"row"},el("button",{class:"primary",onclick:downloadBackup},"Download backup")),
       el("p",{class:"muted small",style:"margin:0"},"To load a backup file back in, use Events → Restore from a file.")),
-    el("section",{class:"panel sec"},el("h2",{text:"Results export"}),
+    el("section",{class:"panel sec"},el("h2",{text:tc("Results export")}),
       el("p",{class:"muted",style:"margin:0"},"Spreadsheet files (CSV) that open in Excel, Numbers or Google Sheets."),
       el("div",{class:"row",style:"flex-wrap:wrap"},
         el("button",{onclick:()=>download(fileBase()+"-round-robin.csv",csv(rrRows()),"text/csv")},"Round robin standings"),
         el("button",{lockReason:hasMp?null:"Match play hasn't started yet",onclick:()=>download(fileBase()+"-match-play.csv",csv(mpRows()),"text/csv")},"Match play results"))),
-    el("section",{class:"panel sec"},el("h2",{text:"Paper backup"}),
+    el("section",{class:"panel sec"},el("h2",{text:tc("Paper backup")}),
       el("p",{class:"muted",style:"margin:0"},"If the app can't be used during an event, keep scoring on paper: the roster and round robin sheet, and a sheet for each division's bracket. Scores already entered are filled in. Print it before each event, and again when match play starts."),
       el("div",{class:"row"},el("button",{class:"primary",onclick:()=>{S.print=true;schedule();window.scrollTo(0,0);}},"Open printable sheets")))];}
 
 function printView(){const ev=EV(),n=ev.rrSets,out=[];
   out.push(el("div",{class:"printbar noprint"},el("button",{class:"primary",onclick:()=>window.print()},"Print"),el("button",{onclick:()=>{S.print=false;if(S.pastPrint){leavePast();S.pastPrint=false;}schedule();}},"Close"),
     el("span",{class:"muted",text:"Tip: choose Portrait for the roster and Landscape if brackets look cramped."})));
-  const head=(t)=>el("div",{class:"phead"},el("div",{},el("strong",{text:ev.name||"Event"}),el("span",{text:[ev.date||"",evTime(ev),ev.venue||"",ev.code?"Code "+ev.code:""].filter(Boolean).join(" · ")})),el("h2",{text:t}));
+  const head=(t)=>el("div",{class:"phead"},el("div",{},el("strong",{text:ev.name||"Event"}),el("span",{text:[ev.date||"",evTime(ev),ev.venue||"",ev.code?"Code "+ev.code:""].filter(Boolean).join(" · ")})),el("h2",{text:tc(t)}));
   // Roster and round robin
   const rows=ranking().slice().sort((a,b)=>(a.h.site||"").localeCompare(b.h.site||"")||a.h.name.localeCompare(b.h.name));
   out.push(el("section",{class:"psheet"},head(`Roster and round robin · ${n} sets × ${ev.balls} balls`),
@@ -1675,7 +1680,7 @@ function printView(){const ev=EV(),n=ev.rrSets,out=[];
     const label={};b.rounds.forEach(rd=>rd.matches.forEach((m,k)=>label[m.id]=`${rd.label} match ${k+1}`));
     const who=(r,side,m)=>{const x=r?.[side],src=m[side];if(x==="BYE")return{t:"Bye"};if(x!==undefined)return{t:nameOf(x),seed:seedNo(b,x)};
       if(src.seed)return{t:projected?"Seed "+(b.off+src.seed):"—",seed:b.off+src.seed};if(src.win)return{t:"Winner of "+label[src.win]};return{t:"—"};};
-    const blocks=b.rounds.map(rd=>el("div",{class:"pround"},el("h3",{text:rd.label}),...rd.matches.map((m,k)=>{const r=b.res[m.id],A=who(r,"a",m),B=who(r,"b",m);
+    const blocks=b.rounds.map(rd=>el("div",{class:"pround"},el("h3",{text:tc(rd.label)}),...rd.matches.map((m,k)=>{const r=b.res[m.id],A=who(r,"a",m),B=who(r,"b",m);
       const val=(e)=>e&&e.revealed?String(e.v):"";
       const line=(X,e)=>el("tr",{},el("td",{class:"num pmuted",text:X.seed?String(X.seed):""}),el("td",{text:X.t}),el("td",{class:"num box",text:val(e)}),el("td",{class:"num box"}));
       return el("table",{class:"ptable pmatch"},el("thead",{},el("tr",{},el("th",{class:"num",text:"Seed"}),el("th",{text:label[m.id]}),el("th",{class:"num",text:"Yards"}),el("th",{class:"num",text:"Rehit"}))),
@@ -1703,7 +1708,7 @@ function restoreCard(){const R=S.restore=S.restore||{file:null,data:null,keepLib
       R.done=`Restored ${r.imported} records. Reloading…`;schedule();setTimeout(()=>location.reload(),1200);}
     catch(x){S.importing=false;R.err=x.network?"You're offline. Restoring needs a connection.":(x.message||"Restore failed");R.busy=false;schedule();}};
   const ev=R.data?.docs?.["event/main"];
-  return el("section",{class:"panel sec"},el("h2",{text:"Restore from a file"}),
+  return el("section",{class:"panel sec"},el("h2",{text:tc("Restore from a file")}),
     el("p",{class:"muted",style:"margin:0"},"Bring back an event from a backup you downloaded here, or from the export file of the earlier version. The event showing now is saved to the archive first."),
     el("div",{class:"row"},el("label",{class:"btn"},R.data?"Choose a different file":"Choose backup file",el("input",{type:"file",accept:".json,application/json",style:"display:none",disabled:R.busy,onchange:pick}))),
     R.data?el("div",{class:"note warn"},el("strong",{text:`Restore “${ev.name||"event"}”${ev.date?" ("+ev.date+")":""} from ${R.file}?`})," It replaces the event showing now, including its roster, scores and brackets, for everyone.",
@@ -1733,7 +1738,7 @@ function withPast(id,fn,edit){const keep={past:S.past,me:S.me,brackets:S.bracket
 function pastWinners(id){try{return withPast(id,()=>(S.brackets||[]).filter(b=>b.champ&&b.champ!=="BYE").map(b=>[b.div.name,nameOf(b.champ)]));}catch(e){return[];}}
 const dateText=d=>d?new Date(d+"T12:00").toLocaleDateString([], {weekday:"short",month:"short",day:"numeric",year:"numeric"}):"";
 function pastList(){const every=pastEvents(),sel=curSeason("htg_season_t",seasonsOf(every.map(x=>x[1].event))),list=every.filter(([id,a])=>inSeason(a.event,sel));
-  return[el("div",{class:"sechead"},el("h2",{text:"Past events"}),el("button",{class:"ghost",onclick:()=>{S.pastOpen=false;schedule();}},"← Current event")),
+  return[el("div",{class:"sechead"},el("h2",{text:tc("Past events")}),el("button",{class:"ghost",onclick:()=>{S.pastOpen=false;schedule();}},"← Current event")),
     seasonFilter("htg_season_t",every.map(x=>x[1].event),true),
     el("div",{class:"list"},list.length?list.map(([id,a])=>{const ev=a.event,w=pastWinners(id),n=(ev.hitters||[]).filter(h=>h.status!=="withdrawn").length;
       return el("button",{class:"li pastrow",onclick:()=>{S.past=id;S.pastOpen=false;S.ttab=ev.seeding?"mp":"rr";schedule();window.scrollTo(0,0);}},
@@ -1794,7 +1799,7 @@ function seasonsCard(){const list=seasonList(),evs=[S._event,...Object.values(S.
   const uniq=[];const seen=new Set();for(const e of evs){const k=(e.eid||"")+"|"+e.name+"|"+e.date;if(!seen.has(k)){seen.add(k);uniq.push(e);}}
   const loose=uniq.filter(e=>!seasonForDate(e.date)).length;
   return el("section",{class:"panel sec evcard",id:"seasons"},
-    el("div",{class:"row",style:"justify-content:space-between;align-items:center"},el("h3",{style:"margin:0",text:`Seasons${list.length?" ("+list.length+")":""}`}),
+    el("div",{class:"row",style:"justify-content:space-between;align-items:center"},el("h3",{style:"margin:0",text:tc(`Seasons${list.length?" ("+list.length+")":""}`)}),
       el("button",{onclick:()=>{S.seasonModal={id:null};schedule();}},"+ Add season")),
     list.length?el("div",{},...list.map(x=>{const n=uniq.filter(e=>seasonForDate(e.date)?.id===x.id||(!x.start&&e.season===x.name)).length,cur=x.start&&x.start<=today&&today<=x.end,key="season:"+x.id;
       return el("div",{class:"evrow seasonrow"},el("div",{class:"evmain"},
@@ -1827,7 +1832,7 @@ function seasonModal(){const M=S.seasonModal;if(!M)return null;const x=M.id?seas
     setSeason(name);close();};
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"smh",style:"max-width:420px"},
-      el("h2",{id:"smh",text:x?"Edit season":"Add season"}),
+      el("h2",{id:"smh",text:tc(x?"Edit season":"Add season")}),
       el("div",{class:"grid"},f("name","Season name"),el("span"),f("start","Starts","date"),f("end","Ends","date")),
       clash?el("p",{class:"small warntext",style:"margin:0"},`These dates overlap “${clash.name}” (${rangeText(clash.start,clash.end)}). Seasons can't overlap.`)
         :el("p",{class:"muted small",style:"margin:0"},names.length?`${names.length} event${names.length===1?"":"s"} fall in these dates: ${names.slice(0,4).join(", ")}${names.length>4?"…":""}.`:"No events fall in these dates yet. Events you add with a date in this range go in this season."),
@@ -1869,15 +1874,15 @@ function eventsSection(){const live=S._event,sel=curSeason(),every=upcomingEvent
         menu?el("div",{class:"evmenu"},...more.map(([l,f])=>el("button",{class:l==="Delete event"?"danger":"",onclick:()=>{S.menuFor=null;f();}},l))):null,
         evAskBox(key)));};
   const open=pastOpenPref();
-  return[el("div",{class:"row",style:"justify-content:space-between;align-items:center;margin:0 0 12px"},el("h2",{style:"margin:0",text:"Events"}),
+  return[el("div",{class:"row",style:"justify-content:space-between;align-items:center;margin:0 0 12px"},el("h2",{style:"margin:0",text:tc("Events")}),
       el("div",{class:"row",style:"align-items:center;gap:10px"},seasonFilter(null,every)||el("button",{class:"ghost",onclick:()=>{S.dtab="seasons";schedule();}},"Set up seasons"),el("button",{class:"primary",onclick:()=>{S.evModal={kind:"new"};schedule();}},"+ Add New Event"))),
-    el("section",{class:"panel sec evcard livecard"},el("h3",{text:"Live event"}),
+    el("section",{class:"panel sec evcard livecard"},el("h3",{text:tc("Live event")}),
       live?row(live,"live",null,null):el("p",{class:"muted",style:"margin:0"},"No event is live right now. Hitters and spectators see a “no live event” message. When you're ready, tap Go live on an upcoming event.")),
-    el("section",{class:"panel sec evcard"},el("h3",{text:`Upcoming events${sname}${up.length?" ("+up.length+")":""}`}),
+    el("section",{class:"panel sec evcard"},el("h3",{text:tc(`Upcoming events${sname}${up.length?" ("+up.length+")":""}`)}),
       up.length?el("div",{},...up.map(([id,a])=>row(a.event,"up",id,a))):el("p",{class:"muted",style:"margin:0"},sel!==ALLSEASONS&&upcomingEvents().length?"No upcoming events in this season. Pick another season above, or tap + Add New Event.":"Tap + Add New Event to set up the season ahead of time. Upcoming events stay hidden from hitters until you go live.")),
     el("section",{class:"panel sec evcard"},
       el("button",{class:"collapser","aria-expanded":open?"true":"false",onclick:()=>{pastOpenPref(!open);schedule();}},
-        el("h3",{text:`Past events${sname}${past.length?" ("+past.length+")":""}`}),el("span",{class:"muted small",text:open?"Hide ▴":"Show ▾"})),
+        el("h3",{text:tc(`Past events${sname}${past.length?" ("+past.length+")":""}`)}),el("span",{class:"muted small",text:open?"Hide ▴":"Show ▾"})),
       open?(past.length?el("div",{},...past.map(([id,a])=>row(a.event,"past",id,a))):el("p",{class:"muted",style:"margin:0"},"Events you mark complete show here once another event goes live or you take them offline.")):null),
     restoreCard()];}
 function pastOpenPref(v){try{if(v!==undefined)localStorage.setItem("htg_past_open",v?"1":"0");return localStorage.getItem("htg_past_open")==="1";}catch(e){if(v!==undefined)S.pastOpenMem=v;return!!S.pastOpenMem;}}
@@ -1897,7 +1902,7 @@ function evModal(){const M=S.evModal;if(!M)return null;const close=()=>{S.evModa
     S.evBusy=false;schedule();};
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close();}},
     el("div",{class:"modal panel sec",role:"dialog","aria-modal":"true","aria-labelledby":"emh",style:"max-width:460px"},
-      el("h2",{id:"emh",text:isNew?"Add new event":"Event details"}),
+      el("h2",{id:"emh",text:tc(isNew?"Add new event":"Event details")}),
       !isNew&&M.id?el("p",{class:"muted small",style:"margin:0"},(src.phase==="final"?"Past event.":"Not live.")+" Changes save to this event only and are logged."):null,
       el("div",{class:"grid"},f("name","Event name"),f("date","Date","date"),f("time","Start time","time"),
         el("label",{class:"f"},"Time zone",tzSelect("em_tz",D.tz,e=>{D.tz=e.target.value;schedule();})),f("venue","Location"),
@@ -2021,7 +2026,7 @@ function importCard(){const st=S.imp=S.imp||{busy:false,err:"",done:""};
     try{const j=JSON.parse(await f.text());if(!j.docs)throw new Error("That file isn't an export from the earlier version.");
       const remap=j.ownerId?{[j.ownerId]:S.me.id}:{};S.importing=true;const r=await LIF.importDocs(j.docs,remap);st.done=`Imported ${r.imported} records. Reloading…`;schedule();setTimeout(()=>location.reload(),1200);}
     catch(x){S.importing=false;st.err=x.message||"Import failed";st.busy=false;schedule();}};
-  return el("section",{class:"panel sec"},el("h2",{text:"Bring over your existing data"}),
+  return el("section",{class:"panel sec"},el("h2",{text:tc("Bring over your existing data")}),
     el("p",{class:"muted",style:"margin:0"},"Have an export file from the earlier version? Load it here to bring in your hitter and facility libraries and your last event."),
     el("div",{class:"row"},el("label",{class:"btn"},st.busy?"Importing…":"Choose export file",el("input",{type:"file",accept:".json,application/json",style:"display:none",disabled:st.busy,onchange:pick}))),
     st.err?el("div",{class:"note bad",text:st.err}):null,st.done?el("div",{class:"note",text:st.done}):null);}
