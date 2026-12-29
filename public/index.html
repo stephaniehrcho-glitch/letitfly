@@ -112,11 +112,10 @@ tr.out td{opacity:.5}
 .rounds{display:flex;gap:44px;min-width:max-content;align-items:stretch}
 /* Columns grow to fit the longest name instead of cutting it off (Stephanie, Dec 2026). */
 .round{display:flex;flex-direction:column;gap:10px;width:max-content;min-width:230px}
-.round>.rl{align-self:center;text-align:center;border:2px solid var(--rlc,var(--accent));border-radius:8px;padding:6px 14px;line-height:1.25;
-  background:var(--panel2);background:color-mix(in srgb,var(--rlc,var(--accent)) 20%,var(--panel));font-family:var(--f-mono);text-transform:uppercase;color:var(--ink)}
+.round>.rl{align-self:center;text-align:center;border:2px solid #2f8f5f;border-radius:8px;padding:6px 14px;line-height:1.25;
+  background:#1c6b45;font-family:var(--f-mono);text-transform:uppercase;color:#ffffff}
 .rl strong{display:block;font-family:var(--f-display);font-size:16px;font-weight:800;letter-spacing:.06em}
-.rl span{display:block;font-size:10.5px;letter-spacing:.08em;color:var(--muted)}
-.sec[class*="dv-"]{--rlc:var(--dvs)}
+.rl span{display:block;font-size:10.5px;letter-spacing:.08em;color:#d4eadc}
 .round>.ms{display:flex;flex-direction:column;flex:1}
 .pair{flex:1;display:flex;flex-direction:column;position:relative}
 .mw{flex:1;display:flex;align-items:center;position:relative;padding:10px 0}
@@ -856,7 +855,7 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
 function tagCard(c,m){if(!c||!c.setAttribute)return c;c.setAttribute("data-mid",m.id);const sl=(c.childNodes||[]).filter?c.childNodes.filter(x=>x.className&&String(x.className).startsWith("slot")):[...c.children].filter(x=>x.className.startsWith("slot"));
   [m.a,m.b].forEach((r,k)=>{if(r&&r.win&&sl[k])sl[k].setAttribute("data-from",r.win);});return c;}
 // Round heading as a bordered box: round name in bold, format underneath
-// ("Elite 8" / "1 set × 6 balls"), in the division's colour (Stephanie, Dec 2026).
+// ("Elite 8" / "1 set × 6 balls"), in the app's deep green (Stephanie, Dec 2026).
 function rlBox(t){const [a,...b]=String(t).split(" · ");return el("div",{class:"rl"},el("strong",{text:a}),b.length?el("span",{text:b.join(" · ")}):null);}
 function bracketCols(rounds,cardFn0,label,champ){const cardFn=m=>tagCard(cardFn0(m),m);const hasPI=rounds.length>1&&rounds[0].label==="Play-In";
   const pairsOf=ms=>{const p=[];for(let k=0;k<ms.length;k+=2)p.push(ms.slice(k,k+2));return p;};
