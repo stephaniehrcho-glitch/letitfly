@@ -441,7 +441,7 @@ const TC_KEEP=new Set(["x","×","vs","vs."]);
 // Small filler words (a, the, of, to…) stay lowercase unless they start or end
 // a phrase (Stephanie, Dec 30). Phrases break at " · ", " - ", " → ", ": " etc.
 // The app's name "Hit The Grid" keeps its capital T.
-const TC_SMALL=new Set(["a","an","the","of","to","in","on","at","by","for","and","or","as","per","from","with","into","nor","but"]);
+const TC_SMALL=new Set(["a","an","the","of","to","in","on","at","by","for","and","or","as","from","with","into","nor","but"]);
 const tc=t=>{const ws=String(t??"").split(/(\s+)/);const isSep=w=>/^[·\-–—→:|]$/.test(w);
   const words=ws.map((w,i)=>({w,i})).filter(x=>x.w.trim());
   const first=new Set(),last=new Set();words.forEach((x,k)=>{const p=words[k-1],n=words[k+1];
@@ -886,7 +886,7 @@ function standings(){const ev=EV(),rows=ranking(),n=ev.rrSets;
       S.me.isOwner&&c?flagBang([c.off?lateReason(pname(c.uid),c):null,
         c.conflict?`Two different numbers entered. Counted: ${fmt(c.v)} by ${pname(c.uid)}. Also entered: ${c.conflict.map(x=>`${fmt(x.v)} by ${pname(x.u)}${x.off?" (arrived late)":""}`).join("; ")}.`:null].filter(Boolean)):null)),
     el("td",{class:"tbr"},r.tg?el("span",{class:"br "+r.tg,"aria-hidden":"true"}):null),
-    el("td",{class:"num long"},r.longTie?el("span",{class:"chip mark",style:"margin-right:6px",text:"tie",onclick:()=>toast(r.tie?"Tied on every set":"Tied on Long · broken by the circled set")}):null,divOf[r.h.id]&&r.long!=null&&divClass(divOf[r.h.id])?el("span",{class:"lv "+divClass(divOf[r.h.id]),text:fmt(r.long)}):fmt(r.long)),
+    el("td",{class:"num long"},r.longTie?el("span",{class:"chip mark",style:"margin-right:6px",text:"Tie",onclick:()=>toast(r.tie?"Tied on every set":"Tied on Long · broken by the circled set")}):null,divOf[r.h.id]&&r.long!=null&&divClass(divOf[r.h.id])?el("span",{class:"lv "+divClass(divOf[r.h.id]),text:fmt(r.long)}):fmt(r.long)),
     el("td",{},divOf[r.h.id]?el("span",{class:"chip"+(ev.seeding?" on":"")+" "+divClass(divOf[r.h.id]),text:divOf[r.h.id]}):el("span",{class:"muted small",text:"—"})),
     S.me.isOwner?el("td",{class:"pencell"},el("button",{class:"penbtn","aria-label":"Edit "+r.h.name+"'s round robin sets",onclick:()=>{S.sub="rrrow:"+r.h.id;S.focusId="i_rrr_0";schedule();}},pencil(r.cells.some(c=>c&&c.src==="td")))):null));
   const out=ev.hitters.filter(h=>h.status==="withdrawn").map(h=>el("tr",{class:"out"},el("td",{class:"num rkl",text:"–"}),el("td",{},flc(h.country),h.name),[...Array(n)].map(()=>el("td",{})),el("td",{class:"tbr"}),el("td",{}),el("td",{},el("span",{class:"chip",text:"Withdrawn"})),S.me.isOwner?el("td",{class:"pencell"}):null));
@@ -1280,7 +1280,7 @@ function rosterSection(){const ev=EV(),act=ev.hitters.filter(h=>h.status!=="with
     evFacilities().length>1?el("div",{class:"subnav",style:"gap:6px"},[["","All"]].concat(evFacilities().map(l=>[l,l])).map(([v,l])=>el("button",{"aria-selected":f===v?"true":"false",style:"padding:5px 12px;font-size:12px",onclick:()=>{S.rosterLoc=v;schedule();}},tc(l+(v?` (${hittersAt(v).length})`:""))))):null,
     rosterLocked()?el("div",{class:"note small"},"Roster is locked for match play, so Withdraw and Delete are off. To move a match along, use Match control in Event Flow."):null,
     el("div",{class:"roster"},libRows(ids,{empty:"No hitters in this event yet. Tap Add Hitters to pick from your library.",
-      sub:id=>{const lk=linkedTo(id).length,ah=Object.keys(aheadOf(id)).length,iv=(ev.invitedAt||{})[id];return[el("span",{class:lk?"ok":"",text:lk?"✓ Login linked":iv?"Invited "+tstr(iv):"No login"}),lk&&iv?el("span",{text:"Invited "+tstr(iv)}):null,ah?el("span",{text:ah+" MP set"+(ah>1?"s":"")+" banked"}):null];},
+      sub:id=>{const lk=linkedTo(id).length,ah=Object.keys(aheadOf(id)).length,iv=(ev.invitedAt||{})[id];return[el("span",{class:lk?"ok":"",text:lk?"✓ Login linked":iv?"Invited "+tstr(iv):tc("No login")}),lk&&iv?el("span",{text:"Invited "+tstr(iv)}):null,ah?el("span",{text:ah+" MP set"+(ah>1?"s":"")+" banked"}):null];},
       btns:id=>{const eh=hitter(id),wd=eh.status==="withdrawn",lk=rosterLocked(),tip=lk?LOCKMSG:null;
         const iv=(ev.invitedAt||{})[id],canInv=canInviteNow()&&!wd&&emailOf(id);
         return[wd?el("span",{class:"chip bad",text:"Withdrawn"}):null,canInv?el("button",{class:"pill",onclick:()=>sendInvites([hitterInvite(id)])},tc(iv?"Resend invite":"Send invite")):null,el("button",{class:"pill",onclick:()=>openHitter(id)},tc("Edit")),
@@ -1318,7 +1318,7 @@ function pickerModal(){const ev=EV(),q=(D.pk_q||"").toLowerCase(),loc=D.pk_loc||
         :el("p",{class:"muted small",style:"margin:0"},"✉ Invites: this event isn't live yet, so no emails go out now. When you tap Go live, you can email the whole roster.")))([...sel].filter(id=>libH(id)?.email).length)));}
 const setArch=(id,v)=>saveLib(l=>{l.hitters[id]=Object.assign({},l.hitters[id],{archived:v});},`${v?"Archived":"Reinstated"} in library: ${libH(id).name}`);
 const openEventsFor=id=>inEvent(id)&&EV().phase!=="final"?1:0;
-function eventsTag(id){const n=openEventsFor(id);return n?el("span",{class:"ok",text:`In ${n} open event${n>1?"s":""}`}):null;}
+function eventsTag(id){const n=openEventsFor(id);return n?el("span",{class:"ok",text:tc(`In ${n} open event${n>1?"s":""}`)}):null;}
 function archiveModal(id){const L=libH(id),close=()=>{S.modal=null;schedule();},open=openEventsFor(id)>0;
   return el("div",{class:"modal-back",onclick:e=>{if(e.target===e.currentTarget)close()}},
     el("div",{class:"modal panel sec",role:"alertdialog","aria-modal":"true","aria-labelledby":"ah",style:"max-width:440px"},
@@ -1340,7 +1340,7 @@ function librarySection(){const every=Object.entries(S.lib?.hitters||{}).sort((a
     el("div",{class:"roster"},libRows(ids,{empty:active.length?"No matches.":"Your library is empty. Add a hitter or paste a list.",
       sub:id=>[eventsTag(id)],
       btns:id=>[el("button",{class:"pill",onclick:()=>openHitter(id)},tc("Edit")),el("button",{class:"pill",onclick:()=>{if(inEvent(id)){S.modal="arch:"+id;schedule();}else{setArch(id,true);toast("Archived "+libH(id).name);}}},tc("Archive"))]})),
-    el("details",{},el("summary",{class:"small",style:"cursor:pointer;font-weight:600"},"Paste a list"),el("div",{class:"sec",style:"margin-top:8px"},bulk,el("div",{class:"row"},el("button",{onclick:addBulk},tc("Add to library")))))),
+    el("details",{},el("summary",{class:"small",style:"cursor:pointer;font-weight:600"},tc("Paste a list")),el("div",{class:"sec",style:"margin-top:8px"},bulk,el("div",{class:"row"},el("button",{onclick:addBulk},tc("Add to library")))))),
     el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Archived hitters")}),el("span",{class:"chip",text:tc(arch.length+" archived")})),
       el("p",{class:"muted small",style:"margin:0"},"Archived hitters are hidden when you pick an event roster. Reinstate to use them again."),
       el("div",{class:"roster"},libRows(aids,{empty:arch.length?"No matches.":"No archived hitters.",sub:id=>[eventsTag(id)],
@@ -1385,7 +1385,7 @@ function facArchiveModal(id){const f=S.lib.facilities[id],lbl=facLabel(f),close=
 function facilitySection(){const all=facList(),q=(D.fac_q||"").toLowerCase(),m=f=>!q||f.label.toLowerCase().includes(q);
   const act=all.filter(f=>!f.archived),arch=all.filter(f=>f.archived);
   const row=(f,btns)=>{const n=libAt(f.label),open=facInOpenEvent(f.label),ne=(EV()?.hitters||[]).filter(h=>h.site===f.label).length;
-    return el("div",{class:"rrow"},el("div",{class:"rmain"},el("strong",{text:f.name}),el("div",{class:"rsub"},el("span",{text:f.city||"No city"}),el("span",{text:f.tz?`${tzLabel(f.tz)} (${tzAbbr(f.tz,Date.now())})`:"No time zone"}),el("span",{text:n+" hitter"+(n===1?"":"s")+" in library"}))),
+    return el("div",{class:"rrow"},el("div",{class:"rmain"},el("strong",{text:f.name}),el("div",{class:"rsub"},el("span",{text:f.city||tc("No city")}),el("span",{text:f.tz?`${tzLabel(f.tz)} (${tzAbbr(f.tz,Date.now())})`:tc("No time zone")}),el("span",{text:tc(n+" hitter"+(n===1?"":"s")+" in library")}))),
       el("div",{class:"racts"},...btns));};
   return[el("section",{class:"panel sec"},el("div",{class:"sechead"},el("h2",{text:tc("Facility Library")}),el("div",{class:"row"},el("span",{class:"chip",text:tc(act.length+" facilit"+(act.length===1?"y":"ies"))}),
       el("button",{class:"primary",onclick:()=>{S.modal="addFac";S.focusId="i_lm_f_new";schedule();}},tc("Add facility")))),
@@ -1436,7 +1436,7 @@ function permModal(u){const ev=EV(),p=perms(u),close=()=>{S.modal=null;S.permDra
       el("div",{class:"sechead"},el("h2",{id:"pmh",text:"Who Can "+pname(u)+" Enter For?"}),p.h?el("span",{class:"chip on"},flc(p.h.country),p.h.name):el("span",{class:"chip",text:tc("Scorekeeper")})),
       p.me?el("p",{class:"muted small",style:"margin:0"},"They can always enter for themselves. Tick a facility to cover everyone there, or pick people one by one."):null,
       el("strong",{class:"small",text:"Facilities"}),
-      el("div",{class:"pick"},facs.length?facs.map(f=>{const n=hittersAt(f).length;return box(d.facs.has(f),"Everyone at "+f,n+" hitter"+(n===1?"":"s")+(p.h?.site===f?" · their own facility":""),v=>tog(d.facs,f,v));})
+      el("div",{class:"pick"},facs.length?facs.map(f=>{const n=hittersAt(f).length;return box(d.facs.has(f),"Everyone at "+f,tc(n+" hitter"+(n===1?"":"s")+(p.h?.site===f?" · their own facility":"")),v=>tog(d.facs,f,v));})
         :el("div",{class:"muted small",style:"padding:10px 0"},"No hitters in this event have a facility yet.")),
       el("strong",{class:"small",text:"Individual hitters"}),
       el("div",{class:"pick"},ev.hitters.filter(x=>x.id!==p.me).map(x=>{const cv=covered(x.id);
@@ -1772,7 +1772,7 @@ function pastList(){const every=pastEvents(),sel=curSeason("htg_season_t",season
     seasonFilter("htg_season_t",every.map(x=>x[1].event),true),
     el("div",{class:"list"},list.length?list.map(([id,a])=>{const ev=a.event,w=pastWinners(id),n=(ev.hitters||[]).filter(h=>h.status!=="withdrawn").length;
       return el("button",{class:"li pastrow",onclick:()=>{S.past=id;S.pastOpen=false;S.ttab=ev.seeding?"mp":"rr";schedule();window.scrollTo(0,0);}},
-        el("span",{class:"grow"},el("strong",{text:ev.name||"Event"}),el("span",{class:"muted small",text:` · ${dateText(ev.date)} · ${n} hitter${n===1?"":"s"}`}),
+        el("span",{class:"grow"},el("strong",{text:ev.name||"Event"}),el("span",{class:"muted small",text:tc(` · ${dateText(ev.date)} · ${n} hitter${n===1?"":"s"}`)}),
           w.length?el("div",{class:"small",style:"margin-top:4px"},...w.map(([d,nm])=>el("span",{class:"chip on",style:"margin-right:6px",text:`${d}: ${nm}`}))):el("div",{class:"muted small",text:ev.seeding?"":"Round robin only"})),
         el("span",{class:"muted",text:"View →"}));}):el("div",{class:"muted li",text:"Finished events will be listed here."}))];}
 function pastView(id,a){const ev=a.event;
@@ -1833,8 +1833,8 @@ function seasonsCard(){const list=seasonList(),evs=[S._event,...Object.values(S.
       el("button",{onclick:()=>{S.seasonModal={id:null};schedule();}},tc("+ Add season"))),
     list.length?el("div",{},...list.map(x=>{const n=uniq.filter(e=>seasonForDate(e.date)?.id===x.id||(!x.start&&e.season===x.name)).length,cur=x.start&&x.start<=today&&today<=x.end,key="season:"+x.id;
       return el("div",{class:"evrow seasonrow"},el("div",{class:"evmain"},
-        el("div",{class:"evtitle"},cur?el("span",{class:"chip stat live",text:"Current"}):null,el("strong",{text:x.name})),
-        el("div",{class:"muted small",text:`${rangeText(x.start,x.end)} · ${n} event${n===1?"":"s"}`}),
+        el("div",{class:"evtitle"},cur?el("span",{class:"chip stat live",text:tc("Current")}):null,el("strong",{text:x.name})),
+        el("div",{class:"muted small",text:tc(`${rangeText(x.start,x.end)} · ${n} event${n===1?"":"s"}`)}),
         !x.start?el("div",{class:"small warntext",text:"Set this season's dates so events are placed in it automatically."}):null,
         el("div",{class:"row evact"},el("button",{onclick:()=>{S.seasonModal={id:x.id};schedule();}},tc(x.start?"Edit":"Set dates")),
           el("button",{class:"ghost",onclick:()=>evAsk(key,`Delete the season “${x.name}”? Its ${n} event${n===1?"":"s"} stay, listed under No season until another season covers their dates.`,"Delete season",
@@ -1898,7 +1898,7 @@ function eventsSection(){const live=S._event,sel=curSeason(),every=upcomingEvent
     return el("div",{class:"evrow"},dateBlock(ev),
       el("div",{class:"evmain"},
         el("div",{class:"evtitle"},el("span",{class:"chip stat "+stc,text:st}),el("strong",{text:ev.name||"Event"})),
-        el("div",{class:"muted small",text:[evTime(ev,{local:true})!==evTime(ev)?evTime(ev,{local:true}):null,ev.venue,isLive||sel===ALLSEASONS?ev.season||null:null,`${n} hitter${n===1?"":"s"}`,isLive?phaseName(ev.phase):null,!isLive&&a.editedAt?"edited "+tstr(a.editedAt):null].filter(Boolean).join(" · ")}),
+        el("div",{class:"muted small",text:[evTime(ev,{local:true})!==evTime(ev)?evTime(ev,{local:true}):null,ev.venue,isLive||sel===ALLSEASONS?ev.season||null:null,`${n} hitter${n===1?"":"s"}`,isLive?phaseName(ev.phase):null,!isLive&&a.editedAt?"edited "+tstr(a.editedAt):null].filter(Boolean).map(x=>x===ev.venue||x===ev.season?x:tc(x)).join(" · ")}),
         el("div",{class:"row evact"},...main,el("button",{onclick:()=>{S.evModal={kind:"details",id};schedule();}},tc("Details")),
           el("button",{class:"ghost","aria-label":"More options","aria-expanded":menu?"true":"false",onclick:()=>{S.menuFor=menu?null:key;schedule();}},tc("⋯"))),
         menu?el("div",{class:"evmenu"},...more.map(([l,f])=>el("button",{class:l==="Delete event"?"danger":"",onclick:()=>{S.menuFor=null;f();}},tc(l)))):null,
