@@ -438,10 +438,20 @@ function defaultEvent(){const d=new Date();return{
 // with a capital letter, including after hyphens ("Play-In"). Only the first
 // letter changes, so names like "LeRoux" stay as typed. "x", "×" and "vs" stay lowercase.
 const TC_KEEP=new Set(["x","×","vs","vs."]);
-const tc=t=>String(t??"").split(/(\s+)/).map(w=>TC_KEEP.has(w)?w:w.replace(/(^|[(\["“\/-])([a-z])/g,(m,p,c)=>p+c.toUpperCase())).join("");
+// Small filler words (a, the, of, to…) stay lowercase unless they start or end
+// a phrase (Stephanie, Dec 30). Phrases break at " · ", " - ", " → ", ": " etc.
+// The app's name "Hit The Grid" keeps its capital T.
+const TC_SMALL=new Set(["a","an","the","of","to","in","on","at","by","for","and","or","as","per","from","with","into","nor","but"]);
+const tc=t=>{const ws=String(t??"").split(/(\s+)/);const isSep=w=>/^[·\-–—→:|]$/.test(w);
+  const words=ws.map((w,i)=>({w,i})).filter(x=>x.w.trim());
+  const first=new Set(),last=new Set();words.forEach((x,k)=>{const p=words[k-1],n=words[k+1];
+    if(!p||isSep(p.w)||/[:?.!]$/.test(p.w))first.add(x.i);if(!n||isSep(n.w)||/[:?.!,]$/.test(x.w))last.add(x.i);});
+  return ws.map((w,i)=>{if(!w.trim()||TC_KEEP.has(w))return w;const core=w.replace(/[^A-Za-z]/g,"").toLowerCase();
+    if(TC_SMALL.has(core)&&!first.has(i)&&!last.has(i)&&/^[A-Za-z]+[,]?$/.test(w))return w.toLowerCase();
+    return w.replace(/(^|[(\["“\/-])([a-z])/g,(m,p,c)=>p+c.toUpperCase());}).join("").replace(/\bHit the Grid\b/g,"Hit The Grid");};
 // Event types and their logos (Stephanie, Dec 2026). Shown above the Tracker.
 // Events made before this have no type and count as the standard Z Long Drive event.
-const EVTYPES=[["zld","Z Long Drive Event"],["gauntlet","The Grid Gauntlet"],["botn","Battle Of The Nations"]];
+const EVTYPES=[["zld","Z Long Drive Event"],["gauntlet","The Grid Gauntlet"],["botn","Battle of the Nations"]];
 const evType=ev=>EVTYPES.some(t=>t[0]===ev?.type)?ev.type:"zld";
 const evTypeName=k=>(EVTYPES.find(t=>t[0]===k)||EVTYPES[0])[1];
 const typeSelect=(id,value,onchange)=>el("select",{id,"aria-label":"Event type",value:value||"zld",onchange},EVTYPES.map(([k,n])=>el("option",{value:k},n)));
@@ -933,7 +943,7 @@ function vEnter(){const ev=EV(),out=[];
   if(S.canWrite===false)return msg("You have view-only access to this event. Ask the director to give you Contributor access so you can enter scores.");
   if(!ev)return msg("The director hasn't set up this event yet.");
   const mine=ev.hitters.filter(h=>assigned(S.me.id,h.id)).map(h=>h.id);
-  const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed In As ",el("strong",{text:meP?.name||"You"}),meP?.email?" · "+meP.email:""));
+  const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed in as ",el("strong",{text:meP?.name||"You"}),meP?.email?" · "+meP.email:""));
   // "Request sent" only after they tapped the button for this event. A joins
   // record alone (from opening an invite link, or a past event) isn't a request.
   if(!mine.length){const joined=S.joins[S.me.id]?.req===(ev.eid||"");
