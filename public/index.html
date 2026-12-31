@@ -766,8 +766,8 @@ function render(){const app=document.getElementById("app");const a=document.acti
   if(S.past&&(!pastArc()||!(view()==="tracker"||(view()==="director"&&(S.pastEdit||S.print)))))leavePast();
   if(EV())computeAll();
   document.body.classList.toggle("printing",!!S.print&&S.me.isOwner);
-  if(S.print&&S.me.isOwner){app.replaceChildren(...printView());return;}
-  const v=S.spectate&&!signedIn?"tracker":view();app.replaceChildren(...[].concat(v==="director"?vDirector():vTracker()));
+  if(S.print&&S.me.isOwner){app.replaceChildren(...printView().filter(x=>x!=null&&x!==false));return;}
+  const v=S.spectate&&!signedIn?"tracker":view();app.replaceChildren(...[].concat(v==="director"?vDirector():vTracker()).filter(x=>x!=null&&x!==false));
   if(S.enterOpen){const p=enterPopup();if(p)app.append(p);}
   if(S.sub&&S.sub.startsWith("rrrow:")&&S.me.isOwner&&EV()&&hitter(S.sub.slice(6)))app.append(rrRowModal(S.sub.slice(6)));
   if(S.evModal&&S.me.isOwner&&view()==="director"){const m=evModal();if(m)app.append(m);}
@@ -787,11 +787,11 @@ function render(){const app=document.getElementById("app");const a=document.acti
 function renderHeader(){const signedIn=!!S.me.id&&!S.needName;const gated=!signedIn&&!S.spectate;const ev=gated?null:EV();document.getElementById("hdrName").textContent=ev?.name||"Hit The Grid";
   document.getElementById("hdrSub").textContent=ev?[ev.date?new Date(ev.date+"T12:00").toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"",evTime(ev,{local:true}),phaseName(ev.phase)].filter(Boolean).join(" · "):"Long Drive · Live Scoring";
   if(gated){document.getElementById("tabs").replaceChildren();return;}
-  if(!signedIn){const inPast=S.pastOpen||!!S.past;document.getElementById("tabs").replaceChildren(
+  if(!signedIn){const inPast=S.pastOpen||!!S.past;document.getElementById("tabs").replaceChildren(...[
     el("a",{href:"#tracker","aria-current":!inPast?"page":null,text:tc("Tracker"),onclick:e=>{e.preventDefault();openTab("tracker");}}),
     pastEvents().length?el("a",{href:"#tracker","aria-current":inPast?"page":null,text:tc("Past events"),onclick:e=>{e.preventDefault();openTab("past");}}):null,
     el("a",{href:"#",class:"acct",text:tc("Leave event"),onclick:e=>{e.preventDefault();LIF.leaveEvent();S.spectate=false;S.role=null;LIF.role(null);location.hash="";location.reload();}}),
-    el("a",{href:"#",class:"acct",text:tc("Sign in"),onclick:e=>{e.preventDefault();S.spectate=false;S.role=null;schedule();}}));return;}
+    el("a",{href:"#",class:"acct",text:tc("Sign in"),onclick:e=>{e.preventDefault();S.spectate=false;S.role=null;schedule();}})].filter(Boolean));return;}
   // Past Events sits with the other tabs (Stephanie, Dec 29); it opens the past events list on the Tracker.
   const inPast=!S.enterOpen&&view()==="tracker"&&(S.pastOpen||!!S.past);
   const tabs=[["tracker","Tracker"],["enter","Enter scores"]];if(pastEvents().length)tabs.push(["past","Past events"]);if(S.me.isOwner||S.noDb)tabs.push(["director","Director"]);
