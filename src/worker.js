@@ -202,7 +202,7 @@ async function sendInvites(req, env, me, url) {
       <p style="margin:0;color:#5b6b62">Or send them this link, which opens the event directly: <a href="${watch}" style="color:#1f6b46">${esc(watch.replace(/^https?:\/\//, ""))}</a></p></div>` : "";
   const specText = code ? `\n\nHave someone who wants to follow the event?\nTell them to join as a spectator from ${url.host} and enter this code: ${code}\nOr send them this link: ${watch}` : "";
   for (const x of people) {
-    const token = rand(32), link = `${url.origin}/api/auth/invite?t=${token}`;
+    const token = rand(32), link = `${url.origin}/api/auth/invite?t=${token}${x.role === "scorekeeper" ? "&r=s" : ""}`;
     await env.DB.prepare("INSERT INTO invite_links(token_hash,email,name,expires_at) VALUES(?,?,?,?)")
       .bind(await sha(token), x.email, String(x.name || "").slice(0, 80), now + INVITE_DAYS * 86_400_000).run();
     links[x.email] = link;
@@ -214,9 +214,10 @@ async function sendInvites(req, env, me, url) {
       <p>You've been added to <strong>${esc(ev.name || "an event")}</strong> as ${role}.</p>
       <table style="border-collapse:collapse;margin:8px 0 16px">${rows.map((r) => `<tr><td style="color:#5b6b62;padding:2px 16px 2px 0">${r[0]}</td><td style="padding:2px 0"><strong>${esc(r[1])}</strong></td></tr>`).join("")}</table>
       <p style="margin:0 0 20px"><a href="${link}" style="background:#1f6b46;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">Open ${esc(app)}</a></p>
-      <p>Your sign-in email is <strong>${esc(x.email)}</strong>. The button signs you in on the phone or computer you open it on and takes you to Enter scores. It works until ${until}.</p>
+      <p>Your sign-in email is <strong>${esc(x.email)}</strong>. The button opens ${esc(app)} with your email filled in. Tap <strong>Email Me a Code</strong> and enter the 6-digit code we send to this address.</p>
+      <p style="color:#5b6b62">For your security, the code only goes to you, so please don't forward this email. To let someone follow along, share the spectator code below instead.</p>
       <p style="color:#5b6b62">If you need to sign in again later, go to ${esc(url.host)} and use this email address. We'll send you a code.</p>${specHtml}</div>`;
-    const text = `You've been added to ${ev.name || "an event"} as ${role}.\n${rows.map((r) => r[0] + ": " + r[1]).join("\n")}\n\nOpen ${app} (signs you in and goes to Enter scores, works until ${until}):\n${link}\n\nYour sign-in email is ${x.email}. To sign in again later, go to ${url.host} and use this email address.${specText}`;
+    const text = `You've been added to ${ev.name || "an event"} as ${role}.\n${rows.map((r) => r[0] + ": " + r[1]).join("\n")}\n\nOpen ${app} (your email is filled in; tap Email Me a Code and enter the 6-digit code we send you):\n${link}\n\nYour sign-in email is ${x.email}. To sign in again later, go to ${url.host} and use this email address.${specText}`;
     mails.push({ from, to: [x.email], subject: `You're invited: ${ev.name || app}`, html, text });
   }
   // Testing mode only: no email service, so hand the links back.
@@ -234,23 +235,17 @@ async function sendInvites(req, env, me, url) {
   return json({ ok: true, sent: mails.length });
 }
 
-// Opening an invite link: sign that email in, then go to Enter scores.
+// Opening an invite link does NOT sign anyone in: it opens the sign-in screen
+// with the hitter's email filled in, and they finish with a 6-digit code sent to
+// that inbox. So a forwarded invite email can't be used to enter scores.
 async function inviteSignIn(env, url) {
   const t = url.searchParams.get("t") || "", now = Date.now();
   const row = t ? await env.DB.prepare("SELECT * FROM invite_links WHERE token_hash=? AND expires_at>?").bind(await sha(t), now).first() : null;
-  if (!row) return new Response(null, { status: 302, headers: { Location: "/?invite=expired#enter" } });
-  let user = await env.DB.prepare("SELECT * FROM users WHERE email=?").bind(row.email).first();
-  if (!user) {
-    user = { id: "u_" + rand(12), email: row.email, name: row.name || "", created_at: now };
-    await env.DB.prepare("INSERT INTO users(id,email,name,created_at) VALUES(?,?,?,?)").bind(user.id, user.email, user.name, user.created_at).run();
-  }
-  const token = rand(32);
-  await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await sha(token), user.id, now + SESSION_DAYS * 86_400_000).run();
   await env.DB.prepare("DELETE FROM invite_links WHERE expires_at<?").bind(now).run();
-  const secure = url.protocol === "https:" ? "; Secure" : "";
+  if (!row) return new Response(null, { status: 302, headers: { Location: "/?invite=expired#enter" } });
+  const role = url.searchParams.get("r") === "s" ? "scorekeeper" : "hitter";
   return new Response(null, { status: 302, headers: {
-    Location: "/?invited=1#enter",
-    "Set-Cookie": `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${COOKIE_DAYS * 86400}; HttpOnly${secure}; SameSite=Lax`,
+    Location: `/?invite=ok&role=${role}&email=${encodeURIComponent(row.email)}#enter`,
   } });
 }
 

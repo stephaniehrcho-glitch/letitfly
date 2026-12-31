@@ -1595,7 +1595,7 @@ function signInBox(){const L=S.login=S.login||{step:S.needName?"name":"email",em
   const box=[];
   if(L.step==="email"){
     const head={hitter:"Hitter sign in",scorekeeper:"Scorekeeper sign in",director:"Director sign in"}[S.role]||"Sign in";
-    box.push(el("h3",{text:tc(head)}),el("p",{class:"muted",style:"margin:0"},"We'll email you a 6-digit code to sign in. No password and no app to install."),
+    box.push(el("h3",{text:tc(head)}),L.hint?el("div",{class:"note"},L.hint):el("p",{class:"muted",style:"margin:0"},"We'll email you a 6-digit code to sign in. No password and no app to install."),
       el("div",{class:"row",style:"flex-wrap:wrap"},el("input",{id:"li_email",type:"email",autocomplete:"email",inputmode:"email",placeholder:"you@email.com",value:L.email,style:"flex:1 1 220px",oninput:e=>L.email=e.target.value,onkeydown:enter(send)}),
         el("button",{class:"primary",disabled:L.busy,onclick:send},tc(L.busy?"Sending…":"Email me a code"))),
       el("div",{class:"row"},el("button",{class:"ghost",onclick:()=>{S.role=null;LIF.role(null);L.err="";schedule();}},tc("← Back"))));
@@ -2082,7 +2082,13 @@ render();
   S.db=db;S.user=user;if(!user)S.authReady=true;
   S.role=LIF.role()||null;
   const qp=new URLSearchParams(location.search);
-  if(qp.has("invited")||qp.has("invite")){S.invited=qp.has("invited");S.view="tracker";S.enterOpen=true;
+  // Invite links open sign-in with the email filled in (they still need the emailed code).
+  // Remember the invite so that, once signed in, they're announced to the director.
+  try{S.invited=qp.has("invited")||localStorage.getItem("htg_invited")==="1";}catch(e){}
+  if(qp.get("invite")==="ok"){try{localStorage.setItem("htg_invited","1");}catch(e){}S.invited=true;
+    const role=qp.get("role")==="scorekeeper"?"scorekeeper":"hitter";S.role=role;LIF.role(role);
+    S.login={step:"email",email:qp.get("email")||"",code:"",name:"",err:"",busy:false,devCode:"",hint:"Your email is filled in from your invite. Tap Email Me a Code and we'll send a 6-digit code to that inbox."};}
+  if(qp.has("invited")||qp.has("invite")){S.view="tracker";S.enterOpen=true;
     if(qp.get("invite")==="expired"){S.role="hitter";LIF.role("hitter");S.login={step:"email",email:"",code:"",name:"",err:"That invite link has expired or a newer event has gone live. Enter your email and we'll send you a sign-in code.",busy:false,devCode:""};}
     try{history.replaceState(null,"",location.pathname+"#tracker");}catch(e){}}
   window.addEventListener("htg-status",()=>schedule());
@@ -2092,7 +2098,7 @@ render();
     if(S.me.review)enableReview(db);if(S.me.feedback)document.body.classList.add("testing");
     try{const full=await LIF.me();if(full&&!full.name)S.needName=true;}catch(e){}
     if(!S.me.id&&LIF.getCode())S.spectate=true;
-    if(S.invited&&S.me.id&&!S.me.isOwner){LIF.role("hitter");write("joins/"+S.me.id,{at:Date.now(),via:"invite"}).then(()=>{S.joins[S.me.id]=S.joins[S.me.id]||{at:Date.now()};schedule();}).catch(()=>{});}
+    if(S.invited&&S.me.id&&!S.me.isOwner){try{localStorage.removeItem("htg_invited");}catch(e){}write("joins/"+S.me.id,{at:Date.now(),via:"invite"}).then(()=>{S.joins[S.me.id]=S.joins[S.me.id]||{at:Date.now()};schedule();}).catch(()=>{});}
     S.authReady=true;schedule();
     if(!S.me.isOwner&&!S.me.review){try{S.me.isOwner=!!(await user.isOwner());}catch(e){}}
     if(!S.me.id){let tries=0;const retry=async()=>{let id=null;try{id=await user.id();}catch(e){}
