@@ -455,7 +455,16 @@ const EVTYPES=[["zld","Z Long Drive Event"],["gauntlet","The Grid Gauntlet"],["b
 const evType=ev=>EVTYPES.some(t=>t[0]===ev?.type)?ev.type:"zld";
 const evTypeName=k=>(EVTYPES.find(t=>t[0]===k)||EVTYPES[0])[1];
 const typeSelect=(id,value,onchange)=>el("select",{id,"aria-label":"Event type",value:value||"zld",onchange},EVTYPES.map(([k,n])=>el("option",{value:k},n)));
-const evLogo=ev=>el("div",{class:"evlogo"},el("img",{src:`/img/logo-${evType(ev)}.webp`,alt:evTypeName(evType(ev)),width:160,height:160}));
+// Logos and division shields are kept on the phone once loaded (as data URLs in
+// localStorage), so they still show with no signal. Without this, Safari shows a
+// broken image when the page redraws offline.
+const IMGS=[...EVTYPES.map(t=>`/img/logo-${t[0]}.webp`),...["champions","competitors","contender","challenger"].map(d=>`/img/div-${d}.jpg`)];
+const imgData={};
+function keepImg(url){if(imgData[url])return;try{const v=localStorage.getItem("htg_img:"+url);if(v){imgData[url]=v;return;}}catch(e){}
+  fetch(url).then(r=>r.ok?r.blob():null).then(b=>{if(!b)return;const fr=new FileReader();fr.onload=()=>{imgData[url]=fr.result;try{localStorage.setItem("htg_img:"+url,fr.result);}catch(e){}};fr.readAsDataURL(b);}).catch(()=>{});}
+const imgSrc=url=>imgData[url]||url;
+if(navigator.onLine!==false)setTimeout(()=>IMGS.forEach(keepImg),1500);else IMGS.forEach(u=>{try{const v=localStorage.getItem("htg_img:"+u);if(v)imgData[u]=v;}catch(e){}});
+const evLogo=ev=>el("div",{class:"evlogo"},el("img",{src:imgSrc(`/img/logo-${evType(ev)}.webp`),alt:evTypeName(evType(ev)),width:160,height:160}));
 const EV=()=>S.event;
 const EK=()=>EV()?.eid?EV().eid+":":"";const nk=hid=>EK()+hid;
 function curKey(k){const p=EK();if(p)return k.startsWith(p)?k.slice(p.length):null;return k.includes(":")?null:k;}
@@ -844,6 +853,7 @@ function vTrackerLive(){const out=[];if(EV())out.push(evLogo(EV()));
   if(S.noDb)out.push(el("div",{class:"note warn"},"Live event data loads on the published page. Open the Director tab to test how any field size splits into divisions and brackets."));
   if(S.stale)out.push(el("div",{class:"note warn"},"Can't reach the live event data yet. What you see may be out of date."));
   const ev=EV();
+  if(!ev&&!S.evReady&&!S.noDb){out.push(el("div",{class:"panel sec"},el("p",{class:"muted",style:"margin:0"},tc("Loading the event…"))));return out;}
   if(!ev){
     out.push(el("div",{class:"panel sec"},el("h2",{text:tc("No live event right now")}),
     el("p",{class:"muted"},S.me.isOwner?"Go to Director → Events and tap Go live on an upcoming event. Standings and brackets will show here live.":"Check back on event day. Standings and brackets show here live once the event starts.")));return out;}
@@ -869,7 +879,7 @@ function projectedSection(){const ev=EV(),rows=ranking();if(!rows.length)return 
 // Division winner card: the division's colour and shield (Stephanie, Dec 2026).
 const SHIELD={"dv-champ":["champions",154],"dv-comp":["competitors",182],"dv-cont":["contender",170],"dv-chal":["challenger",182]};
 function champCard(dname,hid){const dc=divClass(dname),sh=SHIELD[dc];
-  return el("div",{class:"champ "+dc},sh?el("img",{class:"shield",src:`/img/div-${sh[0]}.jpg`,alt:dname+" division",width:Math.round(sh[1]/2),height:72}):null,
+  return el("div",{class:"champ "+dc},sh?el("img",{class:"shield",src:imgSrc(`/img/div-${sh[0]}.jpg`),alt:dname+" division",width:Math.round(sh[1]/2),height:72}):null,
     el("div",{},el("small",{text:dname+" Winner"}),el("div",{class:"cn"},fl(hid),nameOf(hid))));}
 // Colour class for a division, by its name (any other name stays uncoloured).
 function divClass(name){const n=String(name||"").toLowerCase();
@@ -941,6 +951,7 @@ function vEnter(){const ev=EV(),out=[];
     for(const x of asideFor(r.key,h,e?.uid))if(x.u===S.me.id)asideNotes.push(el("div",{class:"note warn"},`Your ${x.v!=null?fmt(x.v):"entry"} for ${nameOf(h)} (${info.div.name} ${r.round}) reached the server after ${pname(e?.uid)}'s entry, so theirs counts. The director has been notified and can review it.`));}
   out.push(...asideNotes);
   if(S.canWrite===false)return msg("You have view-only access to this event. Ask the director to give you Contributor access so you can enter scores.");
+  if(!ev&&!S.evReady&&!S.noDb)return msg("Loading the event…");
   if(!ev)return msg("The director hasn't set up this event yet.");
   const mine=ev.hitters.filter(h=>assigned(S.me.id,h.id)).map(h=>h.id);
   const meP=S.profiles[S.me.id];out.push(el("div",{class:"row small muted"},"Signed in as ",el("strong",{text:meP?.name||"You"}),meP?.email?" · "+meP.email:""));
@@ -2087,9 +2098,11 @@ render();
     if(!S.me.id){let tries=0;const retry=async()=>{let id=null;try{id=await user.id();}catch(e){}
         if(id){S.me.id=id;schedule();}else if(++tries<6)setTimeout(retry,2500);};
       setTimeout(retry,1500);document.addEventListener("visibilitychange",()=>{if(!S.me.id&&!document.hidden){tries=0;retry();}});}}
-  const timer=setTimeout(()=>{S.stale=true;S.loaded=true;schedule();},10000);
+  const timer=setTimeout(()=>{S.stale=true;S.loaded=true;S.evReady=true;schedule();},10000);
   const err=e=>{console.warn(e);schedule();};
-  db.doc("event/main").onSnapshot(s=>{S._event=s.exists?s.data():null;S.loaded=true;
+  // evReady: we really know whether an event is live (server answered, or a stored copy exists).
+  // Until then show "Loading…" instead of a misleading "No live event right now".
+  db.doc("event/main").onSnapshot(s=>{S._event=s.exists?s.data():null;S.loaded=true;if(s.exists||!s.metadata.fromCache)S.evReady=true;
     if(!s.metadata.fromCache)ensureCode();if(!s.metadata.fromCache){clearTimeout(timer);S.stale=false;}schedule();},e=>{clearTimeout(timer);S.loaded=true;err(e)});
   db.doc("admin/state").onSnapshot(s=>{S._admin=s.exists?s.data():{};schedule();},err);
   db.doc("private/hitters").onSnapshot(s=>{S.priv=s.exists?s.data():(S.me.isOwner?{emails:{}}:null);S.privLoaded=!s.metadata.fromCache||s.exists;schedule();},()=>{});
