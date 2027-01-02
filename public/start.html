@@ -43,6 +43,11 @@ h1 span{color:var(--g);text-shadow:0 0 22px rgba(90,224,42,.45)}
 .acts .call,.acts .copy{display:block;text-align:center;font:inherit;font-weight:700;font-size:12px;line-height:1.2;border-radius:8px;padding:5px 10px;cursor:pointer;min-width:84px}
 .acts .copy{background:transparent;color:var(--g);border:1.5px solid var(--g2)}
 footer{margin-top:20px}
+/* In-page video player: videos are served from hitthegrid.app itself (Jan 2027). */
+.player{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.player.on{display:flex}
+.player video{max-width:100%;max-height:100%;border-radius:14px;background:#000}
+.player .x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--g2);background:var(--panel);color:var(--ink);font-size:20px;cursor:pointer}
 footer img{height:56px;width:auto;margin:0 6px;vertical-align:middle}
 footer .tag{font-family:var(--d);font-weight:800;font-style:italic;text-transform:uppercase;font-size:24px;margin-top:8px}
 footer .tag span{color:var(--g)}
@@ -57,9 +62,9 @@ footer p{color:var(--muted);font-size:13px}
 
   <div class="lbl">WATCH HOW IT WORKS</div>
   <div class="vids">
-    <a class="vid" href="https://drive.google.com/file/d/1eAXxkj93TGZs6pPrvp3hNAOlKOBQdTYh/view" target="_blank" rel="noopener"><span class="play">▶</span><b>Hitters</b><small>3 min</small></a>
-    <a class="vid" href="https://drive.google.com/file/d/1_HoY8EtApjkXg92KXtLgXFEzOuf_XBS3/view" target="_blank" rel="noopener"><span class="play">▶</span><b>Scorekeepers</b><small>2 min</small></a>
-    <a class="vid" href="https://drive.google.com/file/d/1aqmj1zQjbfFn6lrwvUjtCxHLAzCslEyN/view" target="_blank" rel="noopener"><span class="play">▶</span><b>Spectators</b><small>1.5 min</small></a>
+    <a class="vid" href="/video/hitter.mp4" data-video="hitter"><span class="play">▶</span><b>Hitters</b><small>3 min</small></a>
+    <a class="vid" href="/video/scorekeeper.mp4" data-video="scorekeeper"><span class="play">▶</span><b>Scorekeepers</b><small>2 min</small></a>
+    <a class="vid" href="/video/spectator.mp4" data-video="spectator"><span class="play">▶</span><b>Spectators</b><small>1.5 min</small></a>
   </div>
 
   <div class="lbl">NEED A HAND?</div>
@@ -74,7 +79,15 @@ footer p{color:var(--muted);font-size:13px}
     <p><a href="https://www.instagram.com/z.long.drive.events/" target="_blank" rel="noopener">@z.long.drive.events</a></p>
   </footer>
 </main>
+<div class="player" id="player" role="dialog" aria-label="Walkthrough video"><button class="x" aria-label="Close video">✕</button><video id="pv" controls playsinline preload="none"></video></div>
 <script>
+// Video buttons play here instead of leaving the page. Without JavaScript they still open the file.
+const pl=document.getElementById("player"),pv=document.getElementById("pv");
+document.querySelectorAll("[data-video]").forEach(a=>a.addEventListener("click",e=>{e.preventDefault();const v=a.dataset.video;
+  pv.poster="/video/"+v+".jpg";pv.src="/video/"+v+".mp4";pl.classList.add("on");pv.play().catch(()=>{});}));
+const closeP=()=>{pv.pause();pv.removeAttribute("src");pv.load();pl.classList.remove("on");};
+pl.querySelector(".x").addEventListener("click",closeP);pl.addEventListener("click",e=>{if(e.target===pl)closeP();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pl.classList.contains("on"))closeP();});
 // "Copy" puts the phone number on the clipboard, for people who'd rather text or call.
 document.querySelectorAll(".copy").forEach(b=>b.addEventListener("click",async()=>{
   const n=b.dataset.num;try{await navigator.clipboard.writeText(n);}catch(e){const t=document.createElement("textarea");t.value=n;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();}

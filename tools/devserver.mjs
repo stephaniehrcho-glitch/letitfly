@@ -13,7 +13,7 @@ const mod=await import(path.join(REPO,'src/worker.js'));const worker=mod.default
 const sq=new DatabaseSync(':memory:');for(const f of fs.readdirSync(REPO+'/migrations').sort())sq.exec(fs.readFileSync(REPO+'/migrations/'+f,'utf8'));
 class Stmt{constructor(s,a=[]){this.s=s;this.a=a}bind(...a){return new Stmt(this.s,a)}async run(){sq.prepare(this.s).run(...this.a);return{}}async first(){return sq.prepare(this.s).get(...this.a)??null}async all(){return{results:sq.prepare(this.s).all(...this.a)}}}
 const DB={prepare:s=>new Stmt(s),batch:async ss=>{for(const s of ss)await s.run()}};
-const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp'};
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4'};
 const ASSETS={fetch:async req=>{let p=new URL(req.url).pathname;if(p==='/')p='/index.html';const f=path.join(REPO,'public',p);if(!fs.existsSync(f))return new Response('nf',{status:404});return new Response(fs.readFileSync(f),{headers:{'content-type':MIME[path.extname(f)]||'text/plain'}})}};
 const sockets=new Set();const ctx={getWebSockets:()=>[...sockets]};let hub;
 const HUB={idFromName:()=>'main',get:()=>({fetch:async(input,init)=>{const req=input instanceof Request?input:new Request(input,init);const u=new URL(req.url);
