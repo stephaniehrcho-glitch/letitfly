@@ -25,6 +25,7 @@ const FEEDBACK = "feedback";
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/video/")) return videoAsset(req, env);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       return await route(req, env, url, ctx);
@@ -34,6 +35,26 @@ export default {
     }
   },
 };
+
+// Walkthrough videos (public/video). iPhone Safari only plays video when the
+// server answers byte-range requests with 206 Partial Content, which the static
+// asset handler doesn't do, so those requests are served here.
+async function videoAsset(req, env) {
+  const res = await env.ASSETS.fetch(new Request(req.url, { headers: { Accept: req.headers.get("Accept") || "*/*" } }));
+  const range = req.headers.get("Range");
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  if (!res.ok || !m) {
+    const h = new Headers(res.headers); h.set("Accept-Ranges", "bytes");
+    return new Response(res.body, { status: res.status, headers: h });
+  }
+  const buf = await res.arrayBuffer(), size = buf.byteLength;
+  let start = m[1] === "" ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+  let end = m[1] !== "" && m[2] !== "" ? Math.min(Number(m[2]), size - 1) : size - 1;
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  return new Response(buf.slice(start, end + 1), { status: 206, headers: {
+    "Content-Type": res.headers.get("Content-Type") || "video/mp4", "Content-Length": String(end - start + 1),
+    "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400" } });
+}
 
 async function route(req, env, url, ctx) {
   const p = url.pathname, m = req.method;
