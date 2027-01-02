@@ -38,7 +38,10 @@ h1 span{color:var(--g);text-shadow:0 0 22px rgba(90,224,42,.45)}
 .person small{display:block;font-family:var(--m);font-size:10px;letter-spacing:.14em;color:var(--g)}
 .person b{font-size:16px}
 .person span{display:block;color:var(--muted);font-size:13px}
-.person .call{flex:none;font-weight:700;background:#1f8f4e;border-radius:10px;padding:9px 14px;font-size:15px}
+.acts .call{background:#1f8f4e;color:var(--ink);border:1.5px solid #1f8f4e}
+.acts{flex:none;display:flex;flex-direction:column;gap:6px}
+.acts .call,.acts .copy{display:block;text-align:center;font:inherit;font-weight:700;font-size:14px;border-radius:10px;padding:8px 12px;cursor:pointer}
+.acts .copy{background:transparent;color:var(--g);border:1.5px solid var(--g2)}
 footer{margin-top:20px}
 footer img{height:56px;width:auto;margin:0 6px;vertical-align:middle}
 footer .tag{font-family:var(--d);font-weight:800;font-style:italic;text-transform:uppercase;font-size:24px;margin-top:8px}
@@ -61,8 +64,8 @@ footer p{color:var(--muted);font-size:13px}
 
   <div class="lbl">NEED A HAND?</div>
   <div class="help">
-    <a class="person" href="https://wa.me/17057919879" target="_blank" rel="noopener"><div><small>QUESTIONS ABOUT THE EVENT</small><b>Mike Zulauf</b><span>Event Organizer · (705) 791-9879</span></div><span class="call">WhatsApp</span></a>
-    <a class="person" href="https://wa.me/16472084342" target="_blank" rel="noopener"><div><small>TROUBLE WITH THE APP</small><b>Stephanie Cho</b><span>App Manager · (647) 208-4342</span></div><span class="call">WhatsApp</span></a>
+    <div class="person"><div><small>QUESTIONS ABOUT THE EVENT</small><b>Mike Zulauf</b><span>Event Organizer · (705) 791-9879</span></div><div class="acts"><a class="call" href="https://wa.me/17057919879" target="_blank" rel="noopener">WhatsApp</a><button class="copy" data-num="(705) 791-9879">Copy</button></div></div>
+    <div class="person"><div><small>TROUBLE WITH THE APP</small><b>Stephanie Cho</b><span>App Manager · (647) 208-4342</span></div><div class="acts"><a class="call" href="https://wa.me/16472084342" target="_blank" rel="noopener">WhatsApp</a><button class="copy" data-num="(647) 208-4342">Copy</button></div></div>
   </div>
 
   <footer>
@@ -71,5 +74,11 @@ footer p{color:var(--muted);font-size:13px}
     <p><a href="https://www.instagram.com/z.long.drive.events/" target="_blank" rel="noopener">@z.long.drive.events</a></p>
   </footer>
 </main>
+<script>
+// "Copy" puts the phone number on the clipboard, for people who'd rather text or call.
+document.querySelectorAll(".copy").forEach(b=>b.addEventListener("click",async()=>{
+  const n=b.dataset.num;try{await navigator.clipboard.writeText(n);}catch(e){const t=document.createElement("textarea");t.value=n;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();}
+  b.textContent="Copied ✓";setTimeout(()=>b.textContent="Copy",1800);}));
+</script>
 </body>
 </html>
